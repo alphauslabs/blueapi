@@ -1854,14 +1854,18 @@ message SavingsOpportunities {
   // ties by name. When `onDemandAvailable` is false, only billing groups with a counted commitment
   // are listed, and those with no priced commitment come last, by name.
   repeated BillingGroupOpportunity billingGroups = 7;
-  // What the same billing groups paid at on-demand rates in `onDemandMonth` for usage an RI or
-  // Savings Plan could have covered: the unblended cost of `Usage` line items in the MSP's Cost and
-  // Usage Report, for the services Guaranteed Commitments supports. Tag billing groups are not
-  // included. USD. Unset when `onDemandAvailable` is false.
+  // What the not-Registered billing groups paid at on-demand rates in `onDemandMonth` for usage an
+  // RI or Savings Plan could have covered: the unblended cost of `Usage` line items in the MSP's Cost
+  // and Usage Report, for the services Guaranteed Commitments supports. Tag billing groups are not
+  // included. Equals the sum of `billingGroups`' `onDemandSpend`. USD. Unset when
+  // `onDemandAvailable` is false.
   double onDemandSpend = 8;
   // The on-demand-equivalent cost (public on-demand cost of `DiscountedUsage` and
   // `SavingsPlanCoveredUsage` line items) of the same usage already covered by an RI or Savings
-  // Plan in `onDemandMonth`. USD. Unset when `onDemandAvailable` is false.
+  // Plan in `onDemandMonth`, for the same billing groups as `onDemandSpend`. It includes billing
+  // groups whose usage was fully covered and that have nothing expiring, which `billingGroups` does
+  // not list, so `billingGroups`' `coveredSpend` can add up to less. USD. Unset when
+  // `onDemandAvailable` is false.
   double coveredSpend = 9;
   // RI/SP coverage in `onDemandMonth`, as a percentage from 0 to 100:
   // `coveredSpend` ÷ (`coveredSpend` + `onDemandSpend`) × 100. Unset when there was no countable
@@ -1900,7 +1904,7 @@ message BillingGroupOpportunity {
   // This billing group's share of `SavingsOpportunities.onDemandSpend`. USD. Unset for a tag
   // billing group, or when `SavingsOpportunities.onDemandAvailable` is false.
   double onDemandSpend = 7;
-  // This billing group's share of `SavingsOpportunities.coveredSpend`. USD. Unset for a tag billing
+  // This billing group's part of `SavingsOpportunities.coveredSpend`. USD. Unset for a tag billing
   // group, or when `SavingsOpportunities.onDemandAvailable` is false.
   double coveredSpend = 8;
   // This billing group's RI/SP coverage, as a percentage from 0 to 100. Unset when it had no
@@ -1987,8 +1991,9 @@ message TermPricing {
   ReservationPrice sageMakerSavingsPlan = 7;
 }
 
-// One usage line an expiring Database or SageMaker Savings Plan covered in the Cost and Usage
-// Report's month (`SavingsOpportunities.onDemandMonth`), with its prices.
+// One usage line an expiring Database or SageMaker Savings Plan covered, with its prices. The usage
+// is from the last complete calendar month in UTC, or the month before it during the first five
+// days of a month: the month `SavingsOpportunities.onDemandMonth` reports.
 message SimulatorUsageLine {
   // The AWS service, e.g. `Amazon Relational Database Service`.
   string service = 1;
