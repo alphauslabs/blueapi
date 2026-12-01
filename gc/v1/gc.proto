@@ -1870,11 +1870,16 @@ message SavingsOpportunities {
   // The month `onDemandSpend`, `coveredSpend` and `riSpCoverage` cover, as `yyyy-mm`: the last
   // complete calendar month in UTC, or the month before it during the first five days of a month.
   string onDemandMonth = 11;
-  // False when the Cost and Usage Report data could not be read. The other figures are unaffected.
+  // False when the Cost and Usage Report data could not be read, or is still being calculated
+  // (`onDemandPending`). The other figures are unaffected.
   bool onDemandAvailable = 12;
   // How many not-Registered tag billing groups were left out of the on-demand figures, since their
   // usage cannot be attributed by account.
   int32 excludedTagBillingGroupCount = 13;
+  // True when the Cost and Usage Report data is still being calculated, which is not a failed read.
+  // The on-demand figures are then unset, `onDemandAvailable` is false, and Database and SageMaker
+  // Savings Plans are not priced yet. Request again later to get every figure.
+  bool onDemandPending = 14;
 }
 
 // One billing group's share of the Savings Opportunities figures.
@@ -1975,13 +1980,44 @@ message TermPricing {
   ReservationPrice computeSavingsPlan = 4;
   // EC2 Instance Savings Plan, No Upfront.
   ReservationPrice ec2SavingsPlan = 5;
+  // Database Savings Plan, No Upfront. Set only on `SimulatorUsageLine` prices; offered for one-year
+  // terms only.
+  ReservationPrice databaseSavingsPlan = 6;
+  // SageMaker Savings Plan, No Upfront. Set only on `SimulatorUsageLine` prices.
+  ReservationPrice sageMakerSavingsPlan = 7;
+}
+
+// One usage line an expiring Database or SageMaker Savings Plan covered in the Cost and Usage
+// Report's month (`SavingsOpportunities.onDemandMonth`), with its prices.
+message SimulatorUsageLine {
+  // The AWS service, e.g. `Amazon Relational Database Service`.
+  string service = 1;
+  // The usage type, e.g. `APN1-Aurora:ServerlessV2Usage`.
+  string usageType = 2;
+  // The AWS region, e.g. `ap-northeast-1`.
+  string region = 3;
+  // On-demand price for one unit of usage: the line's on-demand cost ÷ its usage amount. The unit is
+  // the usage type's (instance-hours, ACU-hours and so on). USD.
+  double onDemandRate = 4;
+  // Units used per hour: the line's usage amount ÷ the month's hours. Fractional, e.g. `0.5` ACU.
+  // Used as the line's quantity.
+  double unitsPerHour = 5;
+  // Prices for one-year terms, per unit.
+  TermPricing oneYear = 6;
+  // Prices for three-year terms, per unit.
+  TermPricing threeYear = 7;
+  // `EXPIRING_COMMITMENT_TYPE_RI` when the usage is priced as a reserved instance (its usage has a
+  // reserved instance product), `EXPIRING_COMMITMENT_TYPE_SP` when priced from the Savings Plan rate.
+  ExpiringCommitmentType pricedAs = 8;
 }
 
 // The simulator's pricing inputs for one expiring commitment.
 message SimulatorInput {
   // The `id` from ListExpiringCommitments.
   string commitmentId = 1;
-  // False when the commitment could not be priced; `reason` says why and the pricing fields are unset.
+  // False when the commitment could not be priced under any Guaranteed Commitment Plan; `reason` says
+  // why and the pricing fields are unset. True when it is priced under at least one plan: a plan
+  // whose prices are missing is unpriced under that plan only.
   bool priced = 2;
   // Why the commitment could not be priced. Empty when `priced` is true.
   string reason = 3;
@@ -1999,6 +2035,10 @@ message SimulatorInput {
   TermPricing oneYear = 9;
   // Prices for three-year terms.
   TermPricing threeYear = 10;
+  // The usage the Savings Plan covered, one entry per line. Set only for Database and SageMaker
+  // Savings Plans; their prices are on the lines, not on `oneYear` and `threeYear`. The plan is
+  // priced under a Guaranteed Commitment Plan only when every line has a price under it.
+  repeated SimulatorUsageLine usageLines = 11;
 }
 
 // Response for GetSimulatorInputs.
