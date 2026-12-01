@@ -5719,6 +5719,38 @@
         ]
       }
     },
+    "/v1/billinggroup/{id}/accessgroupmemberships": {
+      "get": {
+        "summary": "Lists the access groups that contain a billing group, so callers can show\nthe impact before deleting it. Read-only and advisory; it does not change\nmemberships. Requires ModifyBillingGroup authorization on the billing group.\nOnly available in Ripple.",
+        "operationId": "Billing_ListBillingGroupAccessGroupMemberships",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListBillingGroupAccessGroupMembershipsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/googlerpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "description": "Required. The billing group's internal id, as used by DeleteBillinGroup.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
     "/v1/billinggroup/{id}/{vendor}/supportplan": {
       "get": {
         "summary": "WORK-IN-PROGRESS: Gets the account support plan in billing group. Only available in Ripple.",
@@ -37019,6 +37051,20 @@
       },
       "title": "Request message for AddBillingAccount"
     },
+    "v1BillingGroupAccessGroupMembership": {
+      "type": "object",
+      "properties": {
+        "accessGroupId": {
+          "type": "string",
+          "description": "The ID of the access group."
+        },
+        "accessGroupName": {
+          "type": "string",
+          "description": "The name of the access group. Empty if the access group's header no longer\nexists; callers should display the ID instead."
+        }
+      },
+      "description": "An access group that contains a billing group."
+    },
     "v1BillingGroupAccountSupportPlan": {
       "type": "object",
       "properties": {
@@ -45210,6 +45256,20 @@
         }
       },
       "description": "ListAzureOnboardingAccountsResponse returns accounts the user can select."
+    },
+    "v1ListBillingGroupAccessGroupMembershipsResponse": {
+      "type": "object",
+      "properties": {
+        "memberships": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1BillingGroupAccessGroupMembership"
+          },
+          "description": "Every access group in the caller's tenant that contains the billing group."
+        }
+      },
+      "description": "Response message for the ListBillingGroupAccessGroupMemberships rpc.\nA response is returned only after the complete lookup succeeds; a failed\nlookup returns an error, never a partial list."
     },
     "v1ListBillingGroupCustomFieldRequest": {
       "type": "object",
