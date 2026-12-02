@@ -1861,10 +1861,46 @@ message SavingsOpportunities {
   bool revenueShareAvailable = 5;
   // When the Archera and Aqua data was last synced.
   repeated DataFreshness freshness = 6;
-  // The billing groups behind these figures, one per billing group with a counted commitment.
-  // Sorted by `potentialMonthlySavings`, highest first, then by name; billing groups with no
-  // priced commitment come last.
+  // The billing groups behind these figures: each billing group with a counted commitment, and,
+  // when `onDemandAvailable` is true, each billing group with `onDemandSpend` above zero and
+  // nothing expiring. Billing groups with a priced commitment come first, by
+  // `potentialMonthlySavings`, highest first; the rest follow by `onDemandSpend`, highest first;
+  // ties by name. When `onDemandAvailable` is false, only billing groups with a counted commitment
+  // are listed, and those with no priced commitment come last, by name.
   repeated BillingGroupOpportunity billingGroups = 7;
+  // What the not-Registered billing groups paid at on-demand rates in `onDemandMonth` for usage an
+  // RI or Savings Plan could have covered: the unblended cost of `Usage` line items in the MSP's Cost
+  // and Usage Report, for the services Guaranteed Commitments supports. Tag billing groups are not
+  // included. Equals the sum of `billingGroups`' `onDemandSpend`. USD. Unset when
+  // `onDemandAvailable` is false.
+  double onDemandSpend = 8;
+  // The on-demand-equivalent cost (public on-demand cost of `DiscountedUsage` and
+  // `SavingsPlanCoveredUsage` line items) of the same usage already covered by an RI or Savings
+  // Plan in `onDemandMonth`, for the same billing groups as `onDemandSpend`. It includes billing
+  // groups whose usage was fully covered and that have nothing expiring, which `billingGroups` does
+  // not list, so `billingGroups`' `coveredSpend` can add up to less. USD. Unset when
+  // `onDemandAvailable` is false.
+  double coveredSpend = 9;
+  // RI/SP coverage in `onDemandMonth`, as a percentage from 0 to 100:
+  // `coveredSpend` ÷ (`coveredSpend` + `onDemandSpend`) × 100. Unset when there was no countable
+  // usage (coverage is not applicable) or when `onDemandAvailable` is false.
+  optional double riSpCoverage = 10;
+  // The month `onDemandSpend`, `coveredSpend` and `riSpCoverage` cover, as `yyyy-mm`: the last
+  // complete calendar month in UTC, or the month before it during the first five days of a month.
+  string onDemandMonth = 11;
+  // False when the Cost and Usage Report data could not be read, or is still being calculated
+  // (`onDemandPending`). The expiring figures are still returned, but expiring Database and SageMaker
+  // Savings Plans are priced from the same data, so they are then counted as not priced:
+  // `potentialMonthlySavings`, `estimatedRevenueShare` and each billing group's
+  // `potentialMonthlySavings` and `pricedCommitmentCount` leave them out.
+  bool onDemandAvailable = 12;
+  // How many not-Registered tag billing groups were left out of the on-demand figures, since their
+  // usage cannot be attributed by account.
+  int32 excludedTagBillingGroupCount = 13;
+  // True when the Cost and Usage Report data is still being calculated, which is not a failed read.
+  // The on-demand figures are then unset, `onDemandAvailable` is false, and Database and SageMaker
+  // Savings Plans are not priced yet. Request again later to get every figure.
+  bool onDemandPending = 14;
 }
 
 // One billing group's share of the Savings Opportunities figures.
@@ -1882,6 +1918,19 @@ message BillingGroupOpportunity {
   int32 expiringCommitmentCount = 5;
   // How many of those could be priced. When 0, the billing group has no savings figure.
   int32 pricedCommitmentCount = 6;
+  // This billing group's share of `SavingsOpportunities.onDemandSpend`. USD. Unset for a tag
+  // billing group, or when `SavingsOpportunities.onDemandAvailable` is false.
+  double onDemandSpend = 7;
+  // This billing group's part of `SavingsOpportunities.coveredSpend`. USD. Unset for a tag billing
+  // group, or when `SavingsOpportunities.onDemandAvailable` is false.
+  double coveredSpend = 8;
+  // This billing group's RI/SP coverage, as a percentage from 0 to 100. Unset when it had no
+  // countable usage, for a tag billing group, or when `SavingsOpportunities.onDemandAvailable` is
+  // false.
+  optional double riSpCoverage = 9;
+  // True for a tag billing group. Its usage cannot be attributed by account, so its on-demand
+  // figures are not available.
+  bool tagBillingGroup = 10;
 }
 
 // One expiring RI or SP.
@@ -1952,30 +2001,73 @@ message TermPricing {
   ReservationPrice computeSavingsPlan = 4;
   // EC2 Instance Savings Plan, No Upfront.
   ReservationPrice ec2SavingsPlan = 5;
+  // Database Savings Plan, No Upfront. Set only on `SimulatorUsageLine` prices; offered for one-year
+  // terms only.
+  ReservationPrice databaseSavingsPlan = 6;
+  // SageMaker Savings Plan, No Upfront. Set only on `SimulatorUsageLine` prices.
+  ReservationPrice sageMakerSavingsPlan = 7;
+}
+
+// One usage line an expiring Database or SageMaker Savings Plan covered, with its prices. The usage
+// is from the last complete calendar month in UTC, or the month before it during the first five
+// days of a month; `unitsPerHour` is already per hour, so no month is needed to use it.
+message SimulatorUsageLine {
+  // The AWS service, e.g. `Amazon Relational Database Service`.
+  string service = 1;
+  // The usage type, e.g. `APN1-Aurora:ServerlessV2Usage`.
+  string usageType = 2;
+  // The AWS region, e.g. `ap-northeast-1`.
+  string region = 3;
+  // On-demand price for one unit of usage: the line's on-demand cost ÷ its usage amount. The unit is
+  // the usage type's (instance-hours, ACU-hours and so on). USD.
+  double onDemandRate = 4;
+  // Units used per hour: the line's usage amount ÷ the month's hours. Fractional, e.g. `0.5` ACU.
+  // Used as the line's quantity.
+  double unitsPerHour = 5;
+  // Prices for one-year terms, per unit.
+  TermPricing oneYear = 6;
+  // Prices for three-year terms, per unit.
+  TermPricing threeYear = 7;
+  // `EXPIRING_COMMITMENT_TYPE_RI` when the usage is priced as a reserved instance (its usage has a
+  // reserved instance product), `EXPIRING_COMMITMENT_TYPE_SP` when priced from the Savings Plan rate.
+  ExpiringCommitmentType pricedAs = 8;
 }
 
 // The simulator's pricing inputs for one expiring commitment.
 message SimulatorInput {
   // The `id` from ListExpiringCommitments.
   string commitmentId = 1;
-  // False when the commitment could not be priced; `reason` says why and the pricing fields are unset.
+  // False when the commitment could not be priced under any Guaranteed Commitment Plan; `reason` says
+  // why and the pricing fields are unset. True when it is priced under at least one plan: a plan
+  // whose prices are missing is unpriced under that plan only.
   bool priced = 2;
   // Why the commitment could not be priced. Empty when `priced` is true.
   string reason = 3;
-  // The AWS service, e.g. `Amazon EC2`.
+  // The AWS service, e.g. `Amazon EC2`. For a Savings Plan, the service it is priced as: `Amazon EC2`
+  // for Compute and EC2 Instance Savings Plans, `Database` or `Amazon SageMaker` for those plans.
   string service = 4;
-  // The instance type priced, e.g. `m5.large`.
+  // The instance type priced, e.g. `m5.large`. For a Savings Plan, its instance family or plan name.
   string instanceType = 5;
-  // The AWS region priced, e.g. `ap-northeast-1`.
+  // The AWS region priced, e.g. `ap-northeast-1`. For a Savings Plan, its region, empty for a plan
+  // that isn't regional; a Database or SageMaker Savings Plan's lines carry their own regions.
   string region = 6;
-  // Number of instances covered.
+  // Number of instances covered. `1` for a Savings Plan.
   int32 quantity = 7;
-  // On-demand hourly price for one instance. USD.
+  // On-demand hourly price for one instance. USD. For a Savings Plan, the hourly on-demand cost of the
+  // usage it covered; with `usageLines`, the sum of each line's `onDemandRate` × `unitsPerHour`.
   double onDemandHourly = 8;
-  // Prices for one-year terms.
+  // Prices for one-year terms. For a Savings Plan, the standard options as renewing the plan: every
+  // option from `riNoUpfront` to `ec2SavingsPlan` holds its current hourly commitment, so whichever
+  // Standard RI/SP Type the simulator uses prices as renewal. `databaseSavingsPlan` and
+  // `sageMakerSavingsPlan` are unset here; they are used only on `usageLines`.
   TermPricing oneYear = 9;
-  // Prices for three-year terms.
+  // Prices for three-year terms. For a Savings Plan, as `oneYear`.
   TermPricing threeYear = 10;
+  // The usage the Savings Plan covered, one entry per line. Set only for Database and SageMaker
+  // Savings Plans. The Guaranteed Commitment cost comes from the lines' prices; `oneYear` and
+  // `threeYear` still hold the standard options. The plan is priced under a Guaranteed Commitment
+  // Plan only when every line has a price under it.
+  repeated SimulatorUsageLine usageLines = 11;
 }
 
 // Response for GetSimulatorInputs.
