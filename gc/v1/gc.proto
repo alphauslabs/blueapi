@@ -205,6 +205,7 @@ service GuaranteedCommitments {
 
   // WORK-IN-PROGRESS: Retrieves full details of a specific purchase plan of a company.
   // Includes the basic info, detailed metrics, commitment line items, covered infrastructure resource matches, and audit history.
+  // Ripple callers must pass companyId as a query parameter.
   rpc GetPurchasePlansDetails(GetPurchasePlansDetailsRequest) returns (GetPurchasePlansDetailsResponse) {
     option (google.api.http) = {
       get: "/v1/commitments/purchaseplans/{planId}"
@@ -906,7 +907,12 @@ message ListPurchasePlansBySegmentRequest {
 }
 
 message GetPurchasePlansDetailsRequest {
+  // Required. The purchase plan ID to return details for.
   string planId = 1;
+
+  // The billing group (company) that owns the plan. Required for Ripple callers;
+  // ignored for Wave callers, whose billing group comes from their login.
+  string companyId = 2;
 }
 
 // Request message for the GuaranteedCommitments.GetPurchasePlanHistory rpc.
