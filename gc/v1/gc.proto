@@ -1875,7 +1875,10 @@ message SavingsOpportunities {
   // complete calendar month in UTC, or the month before it during the first five days of a month.
   string onDemandMonth = 11;
   // False when the Cost and Usage Report data could not be read, or is still being calculated
-  // (`onDemandPending`). The other figures are unaffected.
+  // (`onDemandPending`). The expiring figures are still returned, but expiring Database and SageMaker
+  // Savings Plans are priced from the same data, so they are then counted as not priced:
+  // `potentialMonthlySavings`, `estimatedRevenueShare` and each billing group's
+  // `potentialMonthlySavings` and `pricedCommitmentCount` leave them out.
   bool onDemandAvailable = 12;
   // How many not-Registered tag billing groups were left out of the on-demand figures, since their
   // usage cannot be attributed by account.
@@ -1993,7 +1996,7 @@ message TermPricing {
 
 // One usage line an expiring Database or SageMaker Savings Plan covered, with its prices. The usage
 // is from the last complete calendar month in UTC, or the month before it during the first five
-// days of a month: the month `SavingsOpportunities.onDemandMonth` reports.
+// days of a month; `unitsPerHour` is already per hour, so no month is needed to use it.
 message SimulatorUsageLine {
   // The AWS service, e.g. `Amazon Relational Database Service`.
   string service = 1;
@@ -2026,23 +2029,28 @@ message SimulatorInput {
   bool priced = 2;
   // Why the commitment could not be priced. Empty when `priced` is true.
   string reason = 3;
-  // The AWS service, e.g. `Amazon EC2`.
+  // The AWS service, e.g. `Amazon EC2`. For a Savings Plan, the service it is priced as: `Amazon EC2`
+  // for Compute and EC2 Instance Savings Plans, `Database` or `Amazon SageMaker` for those plans.
   string service = 4;
-  // The instance type priced, e.g. `m5.large`.
+  // The instance type priced, e.g. `m5.large`. For a Savings Plan, its instance family or plan name.
   string instanceType = 5;
-  // The AWS region priced, e.g. `ap-northeast-1`.
+  // The AWS region priced, e.g. `ap-northeast-1`. For a Savings Plan, its region, empty for a plan
+  // that isn't regional; a Database or SageMaker Savings Plan's lines carry their own regions.
   string region = 6;
-  // Number of instances covered.
+  // Number of instances covered. `1` for a Savings Plan.
   int32 quantity = 7;
-  // On-demand hourly price for one instance. USD.
+  // On-demand hourly price for one instance. USD. For a Savings Plan, the hourly on-demand cost of the
+  // usage it covered; with `usageLines`, the sum of each line's `onDemandRate` × `unitsPerHour`.
   double onDemandHourly = 8;
-  // Prices for one-year terms.
+  // Prices for one-year terms. For a Savings Plan, the standard options: renewing the plan at its
+  // current hourly commitment.
   TermPricing oneYear = 9;
-  // Prices for three-year terms.
+  // Prices for three-year terms. For a Savings Plan, as `oneYear`.
   TermPricing threeYear = 10;
   // The usage the Savings Plan covered, one entry per line. Set only for Database and SageMaker
-  // Savings Plans; their prices are on the lines, not on `oneYear` and `threeYear`. The plan is
-  // priced under a Guaranteed Commitment Plan only when every line has a price under it.
+  // Savings Plans. The Guaranteed Commitment cost comes from the lines' prices; `oneYear` and
+  // `threeYear` still hold the standard options. The plan is priced under a Guaranteed Commitment
+  // Plan only when every line has a price under it.
   repeated SimulatorUsageLine usageLines = 11;
 }
 

@@ -48983,7 +48983,7 @@
         },
         "onDemandAvailable": {
           "type": "boolean",
-          "description": "False when the Cost and Usage Report data could not be read, or is still being calculated\n(`onDemandPending`). The other figures are unaffected."
+          "description": "False when the Cost and Usage Report data could not be read, or is still being calculated\n(`onDemandPending`). The expiring figures are still returned, but expiring Database and SageMaker\nSavings Plans are priced from the same data, so they are then counted as not priced:\n`potentialMonthlySavings`, `estimatedRevenueShare` and each billing group's\n`potentialMonthlySavings` and `pricedCommitmentCount` leave them out."
         },
         "excludedTagBillingGroupCount": {
           "type": "integer",
@@ -49525,33 +49525,33 @@
         },
         "service": {
           "type": "string",
-          "description": "The AWS service, e.g. `Amazon EC2`."
+          "description": "The AWS service, e.g. `Amazon EC2`. For a Savings Plan, the service it is priced as: `Amazon EC2`\nfor Compute and EC2 Instance Savings Plans, `Database` or `Amazon SageMaker` for those plans."
         },
         "instanceType": {
           "type": "string",
-          "description": "The instance type priced, e.g. `m5.large`."
+          "description": "The instance type priced, e.g. `m5.large`. For a Savings Plan, its instance family or plan name."
         },
         "region": {
           "type": "string",
-          "description": "The AWS region priced, e.g. `ap-northeast-1`."
+          "description": "The AWS region priced, e.g. `ap-northeast-1`. For a Savings Plan, its region, empty for a plan\nthat isn't regional; a Database or SageMaker Savings Plan's lines carry their own regions."
         },
         "quantity": {
           "type": "integer",
           "format": "int32",
-          "description": "Number of instances covered."
+          "description": "Number of instances covered. `1` for a Savings Plan."
         },
         "onDemandHourly": {
           "type": "number",
           "format": "double",
-          "description": "On-demand hourly price for one instance. USD."
+          "description": "On-demand hourly price for one instance. USD. For a Savings Plan, the hourly on-demand cost of the\nusage it covered; with `usageLines`, the sum of each line's `onDemandRate` × `unitsPerHour`."
         },
         "oneYear": {
           "$ref": "#/definitions/v1TermPricing",
-          "description": "Prices for one-year terms."
+          "description": "Prices for one-year terms. For a Savings Plan, the standard options: renewing the plan at its\ncurrent hourly commitment."
         },
         "threeYear": {
           "$ref": "#/definitions/v1TermPricing",
-          "description": "Prices for three-year terms."
+          "description": "Prices for three-year terms. For a Savings Plan, as `oneYear`."
         },
         "usageLines": {
           "type": "array",
@@ -49559,7 +49559,7 @@
             "type": "object",
             "$ref": "#/definitions/v1SimulatorUsageLine"
           },
-          "description": "The usage the Savings Plan covered, one entry per line. Set only for Database and SageMaker\nSavings Plans; their prices are on the lines, not on `oneYear` and `threeYear`. The plan is\npriced under a Guaranteed Commitment Plan only when every line has a price under it."
+          "description": "The usage the Savings Plan covered, one entry per line. Set only for Database and SageMaker\nSavings Plans. The Guaranteed Commitment cost comes from the lines' prices; `oneYear` and\n`threeYear` still hold the standard options. The plan is priced under a Guaranteed Commitment\nPlan only when every line has a price under it."
         }
       },
       "description": "The simulator's pricing inputs for one expiring commitment."
@@ -49602,7 +49602,7 @@
           "description": "`EXPIRING_COMMITMENT_TYPE_RI` when the usage is priced as a reserved instance (its usage has a\nreserved instance product), `EXPIRING_COMMITMENT_TYPE_SP` when priced from the Savings Plan rate."
         }
       },
-      "description": "One usage line an expiring Database or SageMaker Savings Plan covered, with its prices. The usage\nis from the last complete calendar month in UTC, or the month before it during the first five\ndays of a month: the month `SavingsOpportunities.onDemandMonth` reports."
+      "description": "One usage line an expiring Database or SageMaker Savings Plan covered, with its prices. The usage\nis from the last complete calendar month in UTC, or the month before it during the first five\ndays of a month; `unitsPerHour` is already per hour, so no month is needed to use it."
     },
     "v1SpDetails": {
       "type": "object",
