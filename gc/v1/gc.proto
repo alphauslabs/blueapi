@@ -373,10 +373,14 @@ service GuaranteedCommitments {
     };
   }
 
-  // Ripple only. Replaces a billing group's GC purchase notification setting. Newly added
+  // Ripple only. Updates a billing group's GC purchase notification setting. enabled and
+  // notificationChannelIds replace the stored values; an omitted notifySubmitted or
+  // notifyActivated keeps its stored value (true when nothing is stored). Newly added
   // channel IDs must exist and belong to the caller's MSP; channels already saved are not
-  // re-checked. When enabled, at least one channel must be enabled and have a destination.
-  // Wave callers get PERMISSION_DENIED.
+  // re-checked. When enabled, at least one channel must be enabled and have a destination,
+  // and at least one of notifySubmitted and notifyActivated must be true after omitted
+  // values are filled in; otherwise the call fails with INVALID_ARGUMENT and nothing is
+  // stored. A disabled setting may have both false. Wave callers get PERMISSION_DENIED.
   rpc UpdateBillingGroupPurchaseNotification(UpdateBillingGroupPurchaseNotificationRequest) returns (BillingGroupPurchaseNotification) {
     option (google.api.http) = {
       put: "/v1/notifications/billinggroups/{companyId}/purchase"
@@ -1078,6 +1082,16 @@ message UpdateBillingGroupPurchaseNotificationRequest {
 
   // Ripple notification channel IDs to notify. Replaces the stored list.
   repeated string notificationChannelIds = 3;
+
+  // Whether to notify when a purchase is submitted (accepted by Archera). Omit to keep the
+  // stored value; true when nothing is stored. When enabled is true, at least one of
+  // notifySubmitted and notifyActivated must be true.
+  optional bool notifySubmitted = 4;
+
+  // Whether to notify when a purchased plan is activated (Archera completes it). Omit to keep
+  // the stored value; true when nothing is stored. When enabled is true, at least one of
+  // notifySubmitted and notifyActivated must be true.
+  optional bool notifyActivated = 5;
 }
 
 message ValidateBillingGroupRequest {
@@ -2670,6 +2684,14 @@ message BillingGroupPurchaseNotification {
 
   // When the setting was last updated, RFC3339. Empty if never saved.
   string updatedAt = 5;
+
+  // Whether a submitted purchase (accepted by Archera) is notified. Always set in responses;
+  // true for a setting saved before this field existed or never saved.
+  optional bool notifySubmitted = 6;
+
+  // Whether an activated plan (completed by Archera) is notified. Always set in responses;
+  // true for a setting saved before this field existed or never saved.
+  optional bool notifyActivated = 7;
 }
 
 // A Ripple notification channel the MSP can choose. Never includes destinations
