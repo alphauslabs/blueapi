@@ -2042,8 +2042,10 @@ message SimulatorInput {
   // On-demand hourly price for one instance. USD. For a Savings Plan, the hourly on-demand cost of the
   // usage it covered; with `usageLines`, the sum of each line's `onDemandRate` × `unitsPerHour`.
   double onDemandHourly = 8;
-  // Prices for one-year terms. For a Savings Plan, the standard options: renewing the plan at its
-  // current hourly commitment.
+  // Prices for one-year terms. For a Savings Plan, the standard options as renewing the plan: every
+  // option from `riNoUpfront` to `ec2SavingsPlan` holds its current hourly commitment, so whichever
+  // Standard RI/SP Type the simulator uses prices as renewal. `databaseSavingsPlan` and
+  // `sageMakerSavingsPlan` are unset here; they are used only on `usageLines`.
   TermPricing oneYear = 9;
   // Prices for three-year terms. For a Savings Plan, as `oneYear`.
   TermPricing threeYear = 10;
