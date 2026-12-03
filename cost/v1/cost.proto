@@ -2605,10 +2605,12 @@ message UpdatePayerAccountRequest {
   // Required. The Payer/Management account Id to update.
   string id = 2;
 
-  // Optional. Preferred account name, defaults to id if not provided.
+  // Optional. Preferred account name. If not provided, it is set to id, unless the request
+  // sets only `closedMonth`, in which case the current name is kept.
   string name = 3;
 
-  // Optional. Valid values are `legacy` and `2.0` for now. Defaults to `legacy` if not provided.
+  // Optional. Valid values are `legacy` and `2.0` for now. If not provided, it is set to `legacy`,
+  // unless the request sets only `closedMonth`, in which case the current CUR type is kept.
   // Only applicable if vendor is set to `aws`. Do not provide if `gcp` or `azure`.
   string curType = 4;
 
@@ -2618,7 +2620,8 @@ message UpdatePayerAccountRequest {
   // checks invoice IDs; earlier months are still checked. The payer stays registered and in
   // its billing groups. Set to an empty string to reopen the payer. When not set, the stored
   // value is left unchanged. A request that sets only `closedMonth` (no `name` or `curType`)
-  // updates only this value and leaves the payer's name and CUR type as they are.
+  // updates only this value and keeps the payer's name and CUR type. If the request also sets
+  // `name` or `curType`, whichever of the two is left out gets its default (id or `legacy`).
   optional string closedMonth = 5;
 }
 
