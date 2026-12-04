@@ -61,6 +61,9 @@ service Cost {
   // Lists vendor payer accounts.
   //
   // For AWS, these are management accounts (formerly known as master or payer accounts); for Azure, these are subscriptions, for GCP, these are projects.
+  //
+  // For Ripple AWS payers, each account's `metadata` includes the key `closedMonth`: the `YYYY-MM` month the
+  // payer is closed from (see UpdatePayerAccount), or an empty string if the payer is open.
   rpc ListPayerAccounts(ListPayerAccountsRequest) returns (stream api.Account) {
     option (google.api.http) = {
       get: "/v1/{vendor}/payers"
@@ -2602,12 +2605,24 @@ message UpdatePayerAccountRequest {
   // Required. The Payer/Management account Id to update.
   string id = 2;
 
-  // Optional. Preferred account name, defaults to id if not provided.
+  // Optional. Preferred account name. If not provided, it is set to id, unless the request
+  // sets only `closedMonth`, in which case the current name is kept.
   string name = 3;
 
-  // Optional. Valid values are `legacy` and `2.0` for now. Defaults to `legacy` if not provided.
+  // Optional. Valid values are `legacy` and `2.0` for now. If not provided, it is set to `legacy`,
+  // unless the request sets only `closedMonth`, in which case the current CUR type is kept.
   // Only applicable if vendor is set to `aws`. Do not provide if `gcp` or `azure`.
   string curType = 4;
+
+  // Optional. Ripple only, and only applicable if vendor is set to `aws`. Marks the payer as closed from a
+  // month, in `YYYY-MM` format: the month the account was closed or left the organization.
+  // From that month on, the payer is skipped when the `@invoicecomplete` calculation schedule
+  // checks invoice IDs; earlier months are still checked. The payer stays registered and in
+  // its billing groups. Set to an empty string to reopen the payer. When not set, the stored
+  // value is left unchanged. A request that sets only `closedMonth` (no `name` or `curType`)
+  // updates only this value and keeps the payer's name and CUR type. If the request also sets
+  // `name` or `curType`, whichever of the two is left out gets its default (id or `legacy`).
+  optional string closedMonth = 5;
 }
 
 // WORK-IN-PROGRESS: List the prerequisites for cost calculations.
