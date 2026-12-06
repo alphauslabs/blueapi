@@ -676,19 +676,45 @@ message GetSubUserRequest {
   string subId = 2;
 }
 
-// Request message for ripple account password recovery
+// Request message for ripple account password recovery.
+//
+// Set exactly one of `email` (root user) or `username` (sub-user); otherwise the call
+// returns `InvalidArgument`. The response never reveals whether an account exists: an
+// unknown, SSO-only or throttled request returns the same empty success as a real one.
+// Returns `Unimplemented` while self-service recovery is switched off.
 message SendRipplePasswordResetCodeRequest {
-  // Required. Ripple account email address
+  // Root user email address.
   string email = 1;
+
+  // Sub-user username. Set exactly one of `email` (root user) or `username` (sub-user).
+  // The code is sent to the email stored on the account.
+  string username = 2;
+
+  // Optional. `en` or `ja`; anything else is treated as `ja`.
+  string lang = 3;
 }
 
-// Request message for resetting ripple password
+// Request message for resetting ripple password.
+//
+// Status codes: `InvalidArgument` for a malformed request or a password that fails the
+// shared password policy; `FailedPrecondition` for a wrong, expired or used code;
+// `ResourceExhausted` when rate limited; `Unimplemented` while self-service recovery is
+// switched off.
 message ResetRipplePasswordRequest {
-  // Required. Reset code from email 
+  // Required. The 6-digit reset code from the email.
   string resetCode = 1;
 
-  // Required. Atleast 8 characters
+  // Required. The new password. Must follow the shared password policy.
   string newPassword = 2;
+
+  // Root user: the email the code was requested with.
+  string email = 3;
+
+  // Sub-user: the username the code was requested with. Set exactly one of `email` or `username`.
+  string username = 4;
+
+  // Optional. `en` or `ja`; anything else is treated as `ja`.
+  string lang = 5;
 }
 
 message ResetRipplePasswordResponse {

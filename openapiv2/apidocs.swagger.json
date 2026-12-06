@@ -2105,6 +2105,7 @@
         "parameters": [
           {
             "name": "body",
+            "description": "Request message for ripple account password recovery.\n\nSet exactly one of `email` (root user) or `username` (sub-user); otherwise the call\nreturns `InvalidArgument`. The response never reveals whether an account exists: an\nunknown, SSO-only or throttled request returns the same empty success as a real one.\nReturns `Unimplemented` while self-service recovery is switched off.",
             "in": "body",
             "required": true,
             "schema": {
@@ -2138,6 +2139,7 @@
         "parameters": [
           {
             "name": "body",
+            "description": "Request message for resetting ripple password.\n\nStatus codes: `InvalidArgument` for a malformed request or a password that fails the\nshared password policy; `FailedPrecondition` for a wrong, expired or used code;\n`ResourceExhausted` when rate limited; `Unimplemented` while self-service recovery is\nswitched off.",
             "in": "body",
             "required": true,
             "schema": {
@@ -48775,14 +48777,26 @@
       "properties": {
         "resetCode": {
           "type": "string",
-          "title": "Required. Reset code from email"
+          "description": "Required. The 6-digit reset code from the email."
         },
         "newPassword": {
           "type": "string",
-          "title": "Required. Atleast 8 characters"
+          "description": "Required. The new password. Must follow the shared password policy."
+        },
+        "email": {
+          "type": "string",
+          "description": "Root user: the email the code was requested with."
+        },
+        "username": {
+          "type": "string",
+          "description": "Sub-user: the username the code was requested with. Set exactly one of `email` or `username`."
+        },
+        "lang": {
+          "type": "string",
+          "description": "Optional. `en` or `ja`; anything else is treated as `ja`."
         }
       },
-      "title": "Request message for resetting ripple password"
+      "description": "Request message for resetting ripple password.\n\nStatus codes: `InvalidArgument` for a malformed request or a password that fails the\nshared password policy; `FailedPrecondition` for a wrong, expired or used code;\n`ResourceExhausted` when rate limited; `Unimplemented` while self-service recovery is\nswitched off."
     },
     "v1ResetRipplePasswordResponse": {
       "type": "object",
@@ -49046,10 +49060,18 @@
       "properties": {
         "email": {
           "type": "string",
-          "title": "Required. Ripple account email address"
+          "description": "Root user email address."
+        },
+        "username": {
+          "type": "string",
+          "description": "Sub-user username. Set exactly one of `email` (root user) or `username` (sub-user).\nThe code is sent to the email stored on the account."
+        },
+        "lang": {
+          "type": "string",
+          "description": "Optional. `en` or `ja`; anything else is treated as `ja`."
         }
       },
-      "title": "Request message for ripple account password recovery"
+      "description": "Request message for ripple account password recovery.\n\nSet exactly one of `email` (root user) or `username` (sub-user); otherwise the call\nreturns `InvalidArgument`. The response never reveals whether an account exists: an\nunknown, SSO-only or throttled request returns the same empty success as a real one.\nReturns `Unimplemented` while self-service recovery is switched off."
     },
     "v1SendSPToPurchaseDetailsNotificationsRequest": {
       "type": "object",
