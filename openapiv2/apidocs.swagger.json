@@ -37330,19 +37330,23 @@
       "properties": {
         "billingInternalId": {
           "type": "string",
-          "description": "The billing group's internal ID (Ripple company ID)."
+          "description": "The billing group's internal ID (Ripple company ID).",
+          "readOnly": true
         },
         "billingGroupId": {
           "type": "string",
-          "description": "The billing group ID, from the billing group's latest invoice."
+          "description": "The billing group ID, from the billing group's latest invoice.",
+          "readOnly": true
         },
         "billingGroupName": {
           "type": "string",
-          "description": "The billing group name, from the billing group's latest invoice."
+          "description": "The billing group name, from the billing group's latest invoice.",
+          "readOnly": true
         },
         "latestInvoiceCurrency": {
           "type": "string",
-          "description": "Upper-case ISO 4217 code of the currency of the billing group's latest invoice in the current\nmonth or the 24 months before it, for example \"JPY\" or \"USD\"."
+          "description": "Upper-case ISO 4217 code of the currency of the billing group's latest invoice of the vendor,\nsearched from the current month backward (the 24 months before it and the requested range),\nfor example \"JPY\" or \"USD\".",
+          "readOnly": true
         },
         "months": {
           "type": "array",
@@ -37350,17 +37354,11 @@
             "type": "object",
             "$ref": "#/definitions/v1MonthlyInvoiceRate"
           },
-          "description": "One entry per requested month, in ascending order."
+          "description": "One entry per requested month, in ascending order.",
+          "readOnly": true
         }
       },
-      "description": "The invoice exchange rates of one billing group.",
-      "required": [
-        "billingInternalId",
-        "billingGroupId",
-        "billingGroupName",
-        "latestInvoiceCurrency",
-        "months"
-      ]
+      "description": "The invoice exchange rates of one billing group."
     },
     "v1BillingGroupInvoiceSettings": {
       "type": "object",
@@ -45448,11 +45446,13 @@
       "properties": {
         "vendor": {
           "type": "string",
-          "description": "The vendor of the request."
+          "description": "The vendor of the request.",
+          "readOnly": true
         },
         "scope": {
           "$ref": "#/definitions/v1ExchangeRateScope",
-          "description": "Which billing groups the response covers: every billing group of the company\n(EXCHANGE_RATE_SCOPE_COMPANY), or only those of the caller's access group\n(EXCHANGE_RATE_SCOPE_ACCESS_GROUP)."
+          "description": "Which billing groups the response covers: every billing group of the company\n(EXCHANGE_RATE_SCOPE_COMPANY), or only those of the caller's access group\n(EXCHANGE_RATE_SCOPE_ACCESS_GROUP).",
+          "readOnly": true
         },
         "marketRates": {
           "type": "array",
@@ -45460,7 +45460,8 @@
             "type": "object",
             "$ref": "#/definitions/v1MarketRate"
           },
-          "description": "For each requested month, one entry per distinct `latest_invoice_currency` of the listed\nbilling groups other than USD. Empty when every listed billing group invoices in USD."
+          "description": "For each requested month, one entry per distinct `latest_invoice_currency` of the listed\nbilling groups other than USD. Empty when every listed billing group invoices in USD.",
+          "readOnly": true
         },
         "billingGroups": {
           "type": "array",
@@ -45468,16 +45469,11 @@
             "type": "object",
             "$ref": "#/definitions/v1BillingGroupExchangeRates"
           },
-          "description": "The billing groups the caller can see that have at least one invoice in the current month\nor the 24 months before it."
+          "description": "The billing groups the caller can see that have at least one invoice of the vendor in the\nrequested range, or in the current month or the 24 months before it.",
+          "readOnly": true
         }
       },
-      "description": "Response message for the Cost.ListBillingGroupExchangeRates rpc.",
-      "required": [
-        "vendor",
-        "scope",
-        "marketRates",
-        "billingGroups"
-      ]
+      "description": "Response message for the Cost.ListBillingGroupExchangeRates rpc."
     },
     "v1ListBillingGroupsPaginatedResponse": {
       "type": "object",
@@ -46561,33 +46557,33 @@
       "properties": {
         "month": {
           "type": "string",
-          "description": "The month, in YYYY-MM format."
+          "description": "The month, in YYYY-MM format.",
+          "readOnly": true
         },
         "base": {
           "type": "string",
-          "description": "ISO 4217 code of the base currency. Always \"USD\"."
+          "description": "ISO 4217 code of the base currency. Always \"USD\".",
+          "readOnly": true
         },
         "quote": {
           "type": "string",
-          "description": "Upper-case ISO 4217 code of the quote currency, for example \"JPY\"."
+          "description": "Upper-case ISO 4217 code of the quote currency, for example \"JPY\".",
+          "readOnly": true
         },
         "rate": {
           "type": "number",
           "format": "double",
-          "description": "Units of `quote` per 1 `base`: the last recorded rate of the month (UTC), or the latest rate\nso far for the current month. Absent when no rate is recorded for the month."
+          "description": "Units of `quote` per 1 `base`: the last recorded rate of the month (UTC), or the latest rate\nso far for the current month. Absent when no rate is recorded for the month.",
+          "readOnly": true
         },
-        "asOf": {
+        "recordTime": {
           "type": "string",
           "format": "date-time",
-          "description": "When `rate` was recorded. Absent when `rate` is absent."
+          "description": "When `rate` was recorded. Absent when `rate` is absent.",
+          "readOnly": true
         }
       },
-      "description": "The market exchange rate for one month and currency pair.",
-      "required": [
-        "month",
-        "base",
-        "quote"
-      ]
+      "description": "The market exchange rate for one month and currency pair."
     },
     "v1Member": {
       "type": "object",
@@ -46770,27 +46766,27 @@
       "properties": {
         "month": {
           "type": "string",
-          "description": "The month, in YYYY-MM format."
+          "description": "The month, in YYYY-MM format.",
+          "readOnly": true
         },
         "invoiceStatus": {
           "$ref": "#/definitions/v1InvoiceStatus",
-          "description": "INVOICE_STATUS_CREATED or INVOICE_STATUS_NOT_CREATED."
+          "description": "INVOICE_STATUS_CREATED or INVOICE_STATUS_NOT_CREATED.",
+          "readOnly": true
         },
         "invoiceCurrency": {
           "type": "string",
-          "description": "Upper-case ISO 4217 code of the invoice currency. Set only when the invoice exists."
+          "description": "Upper-case ISO 4217 code of the invoice currency. Set only when the invoice exists.",
+          "readOnly": true
         },
         "invoiceRate": {
           "type": "number",
           "format": "double",
-          "description": "The effective rate of the invoice: the invoice-currency amount of the vendor's usage total\ndivided by its source amount, not rounded. Exactly 1 for a USD invoice. Absent when the invoice\ndoes not exist, its usage total is 0, or the invoice item cannot be read."
+          "description": "The effective rate of the invoice: the invoice-currency amount of the vendor's usage total\ndivided by its source amount, not rounded. Exactly 1 for a USD invoice. Absent when the invoice\ndoes not exist, its usage total is 0, or the invoice item cannot be read.",
+          "readOnly": true
         }
       },
-      "description": "The invoice exchange rate of one billing group for one month.",
-      "required": [
-        "month",
-        "invoiceStatus"
-      ]
+      "description": "The invoice exchange rate of one billing group for one month."
     },
     "v1MonthlyMiscFee": {
       "type": "object",

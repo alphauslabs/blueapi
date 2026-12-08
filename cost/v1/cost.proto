@@ -2717,58 +2717,59 @@ message ListBillingGroupExchangeRatesRequest {
 // Response message for the Cost.ListBillingGroupExchangeRates rpc.
 message ListBillingGroupExchangeRatesResponse {
   // The vendor of the request.
-  string vendor = 1 [(google.api.field_behavior) = REQUIRED];
+  string vendor = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
 
   // Which billing groups the response covers: every billing group of the company
   // (EXCHANGE_RATE_SCOPE_COMPANY), or only those of the caller's access group
   // (EXCHANGE_RATE_SCOPE_ACCESS_GROUP).
-  ExchangeRateScope scope = 2 [(google.api.field_behavior) = REQUIRED];
+  ExchangeRateScope scope = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
 
   // For each requested month, one entry per distinct `latest_invoice_currency` of the listed
   // billing groups other than USD. Empty when every listed billing group invoices in USD.
-  repeated MarketRate market_rates = 3 [(google.api.field_behavior) = REQUIRED];
+  repeated MarketRate market_rates = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
 
-  // The billing groups the caller can see that have at least one invoice in the current month
-  // or the 24 months before it.
-  repeated BillingGroupExchangeRates billing_groups = 4 [(google.api.field_behavior) = REQUIRED];
+  // The billing groups the caller can see that have at least one invoice of the vendor in the
+  // requested range, or in the current month or the 24 months before it.
+  repeated BillingGroupExchangeRates billing_groups = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // The market exchange rate for one month and currency pair.
 message MarketRate {
   // The month, in YYYY-MM format.
-  string month = 1 [(google.api.field_behavior) = REQUIRED];
+  string month = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
 
   // ISO 4217 code of the base currency. Always "USD".
-  string base = 2 [(google.api.field_behavior) = REQUIRED];
+  string base = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
 
   // Upper-case ISO 4217 code of the quote currency, for example "JPY".
-  string quote = 3 [(google.api.field_behavior) = REQUIRED];
+  string quote = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
 
   // Units of `quote` per 1 `base`: the last recorded rate of the month (UTC), or the latest rate
   // so far for the current month. Absent when no rate is recorded for the month.
-  optional double rate = 4 [(google.api.field_behavior) = OPTIONAL];
+  optional double rate = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
 
   // When `rate` was recorded. Absent when `rate` is absent.
-  google.protobuf.Timestamp as_of = 5 [(google.api.field_behavior) = OPTIONAL];
+  google.protobuf.Timestamp record_time = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // The invoice exchange rates of one billing group.
 message BillingGroupExchangeRates {
   // The billing group's internal ID (Ripple company ID).
-  string billing_internal_id = 1 [(google.api.field_behavior) = REQUIRED];
+  string billing_internal_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
 
   // The billing group ID, from the billing group's latest invoice.
-  string billing_group_id = 2 [(google.api.field_behavior) = REQUIRED];
+  string billing_group_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
 
   // The billing group name, from the billing group's latest invoice.
-  string billing_group_name = 3 [(google.api.field_behavior) = REQUIRED];
+  string billing_group_name = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
 
-  // Upper-case ISO 4217 code of the currency of the billing group's latest invoice in the current
-  // month or the 24 months before it, for example "JPY" or "USD".
-  string latest_invoice_currency = 4 [(google.api.field_behavior) = REQUIRED];
+  // Upper-case ISO 4217 code of the currency of the billing group's latest invoice of the vendor,
+  // searched from the current month backward (the 24 months before it and the requested range),
+  // for example "JPY" or "USD".
+  string latest_invoice_currency = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
 
   // One entry per requested month, in ascending order.
-  repeated MonthlyInvoiceRate months = 5 [(google.api.field_behavior) = REQUIRED];
+  repeated MonthlyInvoiceRate months = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // Which billing groups a ListBillingGroupExchangeRates response covers.
@@ -2798,16 +2799,16 @@ enum InvoiceStatus {
 // The invoice exchange rate of one billing group for one month.
 message MonthlyInvoiceRate {
   // The month, in YYYY-MM format.
-  string month = 1 [(google.api.field_behavior) = REQUIRED];
+  string month = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
 
   // INVOICE_STATUS_CREATED or INVOICE_STATUS_NOT_CREATED.
-  InvoiceStatus invoice_status = 2 [(google.api.field_behavior) = REQUIRED];
+  InvoiceStatus invoice_status = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
 
   // Upper-case ISO 4217 code of the invoice currency. Set only when the invoice exists.
-  string invoice_currency = 3 [(google.api.field_behavior) = OPTIONAL];
+  string invoice_currency = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
 
   // The effective rate of the invoice: the invoice-currency amount of the vendor's usage total
   // divided by its source amount, not rounded. Exactly 1 for a USD invoice. Absent when the invoice
   // does not exist, its usage total is 0, or the invoice item cannot be read.
-  optional double invoice_rate = 4 [(google.api.field_behavior) = OPTIONAL];
+  optional double invoice_rate = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
