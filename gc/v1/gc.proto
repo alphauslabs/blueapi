@@ -389,6 +389,32 @@ service GuaranteedCommitments {
     };
   }
 
+  // Wave only. Gets the calling Wave user's own GC notification setting. The user is the
+  // sub-user when signed in as one, else the root user; no user or company ID is taken. When
+  // none has been saved, the setting is disabled with notifySubmitted and notifyActivated true
+  // and no channels. The user's Wave notification channels are listed by the Wave
+  // notification API, not here. Ripple callers get PERMISSION_DENIED.
+  rpc GetWavePurchaseNotification(GetWavePurchaseNotificationRequest) returns (WavePurchaseNotification) {
+    option (google.api.http) = {
+      get: "/v1/wave/purchase-notification"
+    };
+  }
+
+  // Wave only. Replaces the calling Wave user's own GC notification setting. Newly added
+  // channel IDs must be the caller's own Wave notification channels, enabled and with a
+  // destination; channels already saved are not re-checked. When enabled, at least one
+  // selected channel must be the caller's, enabled and have a destination, and at least one of
+  // notifySubmitted and notifyActivated must be true; otherwise the call fails with
+  // INVALID_ARGUMENT and nothing is stored. A disabled setting may have no channels and both
+  // false. Notifications are sent in the user's Wave language. Ripple callers get
+  // PERMISSION_DENIED.
+  rpc UpdateWavePurchaseNotification(UpdateWavePurchaseNotificationRequest) returns (WavePurchaseNotification) {
+    option (google.api.http) = {
+      put: "/v1/wave/purchase-notification"
+      body: "*"
+    };
+  }
+
   rpc ValidateBillingGroup(ValidateBillingGroupRequest) returns (ValidateBillingGroupResponse) {
   option (google.api.http) = {
     post: "/v1/onboarding/billinggroup:validate"
@@ -1098,6 +1124,26 @@ message UpdateBillingGroupPurchaseNotificationRequest {
   // the stored value; true when nothing is stored. When enabled is true, at least one of
   // notifySubmitted and notifyActivated must be true.
   optional bool notifyActivated = 5;
+}
+
+// Request message for the GuaranteedCommitments.GetWavePurchaseNotification rpc.
+message GetWavePurchaseNotificationRequest {}
+
+// Request message for the GuaranteedCommitments.UpdateWavePurchaseNotification rpc.
+message UpdateWavePurchaseNotificationRequest {
+  // Whether to notify this Wave user about GC purchases of billing groups they can see.
+  bool enabled = 1;
+
+  // Whether to notify when a purchase is submitted (accepted by Archera). When enabled is
+  // true, at least one of notifySubmitted and notifyActivated must be true.
+  bool notifySubmitted = 2;
+
+  // Whether to notify when a purchased plan is activated (Archera completes it). When enabled
+  // is true, at least one of notifySubmitted and notifyActivated must be true.
+  bool notifyActivated = 3;
+
+  // The caller's own Wave notification channel IDs to notify. Replaces the stored list.
+  repeated string notificationChannelIds = 4;
 }
 
 message ValidateBillingGroupRequest {
@@ -2790,6 +2836,26 @@ message BillingGroupPurchaseNotification {
   // Whether an activated plan (completed by Archera) is notified. Always set in responses;
   // true for a setting saved before this field existed or never saved.
   optional bool notifyActivated = 7;
+}
+
+// A Wave user's own GC notification setting. It covers the billing groups the user can see:
+// their own company, or the members of their access group.
+message WavePurchaseNotification {
+  // Whether GC purchases are notified to this Wave user.
+  bool enabled = 1;
+
+  // Whether a submitted purchase (accepted by Archera) is notified. True when never saved.
+  bool notifySubmitted = 2;
+
+  // Whether an activated plan (completed by Archera) is notified. True when never saved.
+  bool notifyActivated = 3;
+
+  // The user's Wave notification channel IDs, as stored. An ID missing from the user's
+  // channels refers to a channel that has since been deleted.
+  repeated string notificationChannelIds = 4;
+
+  // When the setting was last updated, RFC3339. Empty if never saved.
+  string updatedAt = 5;
 }
 
 // A Ripple notification channel the MSP can choose. Never includes destinations
