@@ -400,13 +400,15 @@ service GuaranteedCommitments {
     };
   }
 
-  // Wave only. Replaces the calling Wave user's own GC notification setting. Newly added
-  // channel IDs must be the caller's own Wave notification channels, enabled and with a
-  // destination; channels already saved are not re-checked. When enabled, at least one
-  // selected channel must be the caller's, enabled and have a destination, and at least one of
-  // notifySubmitted and notifyActivated must be true; otherwise the call fails with
-  // INVALID_ARGUMENT and nothing is stored. A disabled setting may have no channels and both
-  // false. Notifications are sent in the user's Wave language. Ripple callers get
+  // Wave only. Updates the calling Wave user's own GC notification setting. enabled and
+  // notificationChannelIds replace the stored values; an omitted notifySubmitted or
+  // notifyActivated keeps its stored value (true when nothing is stored). Newly added channel
+  // IDs must be the caller's own Wave notification channels, enabled and with a destination;
+  // channels already saved are not re-checked. When enabled, at least one selected channel must
+  // be the caller's, enabled and have a destination, and at least one of notifySubmitted and
+  // notifyActivated must be true after omitted values are filled in; otherwise the call fails
+  // with INVALID_ARGUMENT and nothing is stored. A disabled setting may have no channels and
+  // both false. Notifications are sent in the user's Wave language. Ripple callers get
   // PERMISSION_DENIED.
   rpc UpdateWavePurchaseNotification(UpdateWavePurchaseNotificationRequest) returns (WavePurchaseNotification) {
     option (google.api.http) = {
@@ -1134,13 +1136,15 @@ message UpdateWavePurchaseNotificationRequest {
   // Whether to notify this Wave user about GC purchases of billing groups they can see.
   bool enabled = 1;
 
-  // Whether to notify when a purchase is submitted (accepted by Archera). When enabled is
-  // true, at least one of notifySubmitted and notifyActivated must be true.
-  bool notifySubmitted = 2;
+  // Whether to notify when a purchase is submitted (accepted by Archera). Omit to keep the
+  // stored value; true when nothing is stored. When enabled is true, at least one of
+  // notifySubmitted and notifyActivated must be true.
+  optional bool notifySubmitted = 2;
 
-  // Whether to notify when a purchased plan is activated (Archera completes it). When enabled
-  // is true, at least one of notifySubmitted and notifyActivated must be true.
-  bool notifyActivated = 3;
+  // Whether to notify when a purchased plan is activated (Archera completes it). Omit to keep
+  // the stored value; true when nothing is stored. When enabled is true, at least one of
+  // notifySubmitted and notifyActivated must be true.
+  optional bool notifyActivated = 3;
 
   // The caller's own Wave notification channel IDs to notify. Replaces the stored list.
   repeated string notificationChannelIds = 4;
