@@ -37335,17 +37335,17 @@
         },
         "billingGroupId": {
           "type": "string",
-          "description": "The billing group ID, from the billing group's latest invoice.",
+          "description": "The billing group ID, from the billing group's latest invoice published to Wave.",
           "readOnly": true
         },
         "billingGroupName": {
           "type": "string",
-          "description": "The billing group name, from the billing group's latest invoice.",
+          "description": "The billing group name, from the billing group's latest invoice published to Wave.",
           "readOnly": true
         },
         "latestInvoiceCurrency": {
           "type": "string",
-          "description": "Upper-case ISO 4217 code of the currency of the billing group's latest invoice of the vendor,\nsearched from the current month backward (the 24 months before it and the requested range),\nfor example \"JPY\" or \"USD\".",
+          "description": "Upper-case ISO 4217 code of the currency of the billing group's latest invoice of the vendor\npublished to Wave, searched from the current month backward (the 24 months before it and the\nrequested range), for example \"JPY\" or \"USD\".",
           "readOnly": true
         },
         "months": {
@@ -45250,7 +45250,7 @@
         "INVOICE_STATUS_NOT_CREATED"
       ],
       "default": "INVOICE_STATUS_UNSPECIFIED",
-      "description": "Whether a billing group has an invoice for a month.\n\n - INVOICE_STATUS_UNSPECIFIED: Not used in responses.\n - INVOICE_STATUS_CREATED: The invoice for the month exists.\n - INVOICE_STATUS_NOT_CREATED: No invoice exists for the month."
+      "description": "Whether a billing group has an invoice published to Wave for a month.\n\n - INVOICE_STATUS_UNSPECIFIED: Not used in responses.\n - INVOICE_STATUS_CREATED: The invoice for the month exists and is published to Wave.\n - INVOICE_STATUS_NOT_CREATED: No invoice exists for the month, or it is not published to Wave yet (in preview in Ripple)."
     },
     "v1IpFilter": {
       "type": "object",
@@ -45469,7 +45469,7 @@
             "type": "object",
             "$ref": "#/definitions/v1BillingGroupExchangeRates"
           },
-          "description": "The billing groups the caller can see that have at least one invoice of the vendor in the\nrequested range, or in the current month or the 24 months before it.",
+          "description": "The billing groups the caller can see that have at least one invoice of the vendor published to\nWave in the requested range, or in the current month or the 24 months before it.",
           "readOnly": true
         }
       },
@@ -46776,13 +46776,13 @@
         },
         "invoiceCurrency": {
           "type": "string",
-          "description": "Upper-case ISO 4217 code of the invoice currency. Set only when the invoice exists.",
+          "description": "Upper-case ISO 4217 code of the invoice currency. Set only when `invoice_status` is\nINVOICE_STATUS_CREATED.",
           "readOnly": true
         },
         "invoiceRate": {
           "type": "number",
           "format": "double",
-          "description": "The effective rate of the invoice: the invoice-currency amount of the vendor's usage total\ndivided by its source amount, not rounded. Exactly 1 for a USD invoice. Absent when the invoice\ndoes not exist, its usage total is 0, or the invoice item cannot be read.",
+          "description": "The effective rate of the invoice: the invoice-currency amount of the vendor's usage total\ndivided by its source amount, not rounded. Exactly 1 for a USD invoice. Absent when\n`invoice_status` is INVOICE_STATUS_NOT_CREATED, its usage total is 0, or the invoice item cannot\nbe read.",
           "readOnly": true
         }
       },
