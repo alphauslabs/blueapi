@@ -2728,8 +2728,8 @@ message ListBillingGroupExchangeRatesResponse {
   // billing groups other than USD. Empty when every listed billing group invoices in USD.
   repeated MarketRate market_rates = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
 
-  // The billing groups the caller can see that have at least one invoice of the vendor in the
-  // requested range, or in the current month or the 24 months before it.
+  // The billing groups the caller can see that have at least one invoice of the vendor published to
+  // Wave in the requested range, or in the current month or the 24 months before it.
   repeated BillingGroupExchangeRates billing_groups = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
@@ -2757,15 +2757,15 @@ message BillingGroupExchangeRates {
   // The billing group's internal ID (Ripple company ID).
   string billing_internal_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
 
-  // The billing group ID, from the billing group's latest invoice.
+  // The billing group ID, from the billing group's latest invoice published to Wave.
   string billing_group_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
 
-  // The billing group name, from the billing group's latest invoice.
+  // The billing group name, from the billing group's latest invoice published to Wave.
   string billing_group_name = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
 
-  // Upper-case ISO 4217 code of the currency of the billing group's latest invoice of the vendor,
-  // searched from the current month backward (the 24 months before it and the requested range),
-  // for example "JPY" or "USD".
+  // Upper-case ISO 4217 code of the currency of the billing group's latest invoice of the vendor
+  // published to Wave, searched from the current month backward (the 24 months before it and the
+  // requested range), for example "JPY" or "USD".
   string latest_invoice_currency = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
 
   // One entry per requested month, in ascending order.
@@ -2784,15 +2784,15 @@ enum ExchangeRateScope {
   EXCHANGE_RATE_SCOPE_ACCESS_GROUP = 2;
 }
 
-// Whether a billing group has an invoice for a month.
+// Whether a billing group has an invoice published to Wave for a month.
 enum InvoiceStatus {
   // Not used in responses.
   INVOICE_STATUS_UNSPECIFIED = 0;
 
-  // The invoice for the month exists.
+  // The invoice for the month exists and is published to Wave.
   INVOICE_STATUS_CREATED = 1;
 
-  // No invoice exists for the month.
+  // No invoice exists for the month, or it is not published to Wave yet (in preview in Ripple).
   INVOICE_STATUS_NOT_CREATED = 2;
 }
 
@@ -2804,11 +2804,13 @@ message MonthlyInvoiceRate {
   // INVOICE_STATUS_CREATED or INVOICE_STATUS_NOT_CREATED.
   InvoiceStatus invoice_status = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
 
-  // Upper-case ISO 4217 code of the invoice currency. Set only when the invoice exists.
+  // Upper-case ISO 4217 code of the invoice currency. Set only when `invoice_status` is
+  // INVOICE_STATUS_CREATED.
   string invoice_currency = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
 
   // The effective rate of the invoice: the invoice-currency amount of the vendor's usage total
-  // divided by its source amount, not rounded. Exactly 1 for a USD invoice. Absent when the invoice
-  // does not exist, its usage total is 0, or the invoice item cannot be read.
+  // divided by its source amount, not rounded. Exactly 1 for a USD invoice. Absent when
+  // `invoice_status` is INVOICE_STATUS_NOT_CREATED, its usage total is 0, or the invoice item cannot
+  // be read.
   optional double invoice_rate = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
