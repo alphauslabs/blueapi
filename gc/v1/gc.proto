@@ -2119,13 +2119,17 @@ message SimulatorUsageLine {
   // Units used per hour: the line's usage amount ÷ the month's hours. Fractional, e.g. `0.5` ACU.
   // Used as the line's quantity.
   double unitsPerHour = 5;
-  // Prices for one-year terms, per unit.
+  // Prices for one-year terms, per unit. Unset for a line a Compute or EC2 Instance Savings Plan
+  // covered: both Guaranteed Commitment Plans use its `threeYear` rate.
   TermPricing oneYear = 6;
   // Prices for three-year terms, per unit. For a line a Compute or EC2 Instance Savings Plan covered,
   // `computeSavingsPlan` holds the rate its Guaranteed Commitment cost comes from, under both plans.
   TermPricing threeYear = 7;
-  // `EXPIRING_COMMITMENT_TYPE_RI` when the usage is priced as a reserved instance (its usage has a
-  // reserved instance product), `EXPIRING_COMMITMENT_TYPE_SP` when priced from the Savings Plan rate.
+  // `EXPIRING_COMMITMENT_TYPE_RI` when the usage is priced as a reserved instance,
+  // `EXPIRING_COMMITMENT_TYPE_SP` when priced from the Savings Plan rate. A line a Database Savings
+  // Plan covered is priced as a reserved instance when its usage has a reserved instance product. A
+  // line a Compute, EC2 Instance or SageMaker Savings Plan covered is always priced from the Savings
+  // Plan rate, even for EC2 usage, which has a reserved instance product.
   ExpiringCommitmentType pricedAs = 8;
 }
 
