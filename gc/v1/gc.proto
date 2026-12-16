@@ -101,8 +101,8 @@ service GuaranteedCommitments {
     };
   }
 
-  // Gets the savings opportunity summary for RIs/SPs expiring within 90 days in billing groups that are
-  // not Registered. Only available in Ripple.
+  // Gets the savings opportunity summary for billing groups that are not Registered: their RIs/SPs
+  // expiring within 90 days, and their on-demand usage. Only available in Ripple.
   rpc GetSavingsOpportunities(GetSavingsOpportunitiesRequest) returns (SavingsOpportunities) {
     option (google.api.http) = {
       post: "/v1/dashboard/opportunities:read"
@@ -1906,18 +1906,20 @@ message PerformanceSummary {
   repeated DataFreshness freshness = 10;
 }
 
-// Savings opportunity summary for RIs/SPs expiring within 90 days in billing groups that are not
-// Registered. Savings and premiums use the simulator's default settings (1-Year Guarantee, 100% coverage,
-// 100% utilization).
+// Savings opportunity summary for billing groups that are not Registered: their RIs/SPs expiring within
+// 90 days, and their on-demand usage. Savings and premiums use the simulator's default settings (1-Year
+// Guarantee, 100% coverage, 100% utilization).
 message SavingsOpportunities {
-  // Projected monthly savings if the expiring RIs/SPs were replaced with GRI. USD.
+  // Projected monthly savings if the expiring RIs/SPs were replaced with GRI. Expiring commitments
+  // only: add `onDemandSavings` for the total. USD.
   double potentialMonthlySavings = 1;
   // Monthly savings under the existing RIs/SPs, for comparison. USD.
   double existingMonthlySavings = 2;
   // Number of expiring RIs/SPs counted.
   int32 expiringCommitmentCount = 3;
   // Each commitment's estimated monthly risk premium at the MSP's rate for the month after it expires,
-  // summed. USD. Unset when `revenueShareAvailable` is false.
+  // summed. Expiring commitments only: add `onDemandRevenueShare` for the total. USD. Unset when
+  // `revenueShareAvailable` is false.
   double estimatedRevenueShare = 4;
   // False when the MSP's revenue-share rate could not be read.
   bool revenueShareAvailable = 5;
@@ -1925,10 +1927,11 @@ message SavingsOpportunities {
   repeated DataFreshness freshness = 6;
   // The billing groups behind these figures: each billing group with a counted commitment, and,
   // when `onDemandAvailable` is true, each billing group with `onDemandSpend` above zero and
-  // nothing expiring. Billing groups with a priced commitment come first, by
-  // `potentialMonthlySavings`, highest first; the rest follow by `onDemandSpend`, highest first;
-  // ties by name. When `onDemandAvailable` is false, only billing groups with a counted commitment
-  // are listed, and those with no priced commitment come last, by name.
+  // nothing expiring. Billing groups with a priced commitment or priced on-demand usage come first,
+  // by `potentialMonthlySavings` + `onDemandSavings`, highest first; the rest follow by
+  // `onDemandSpend`, highest first; ties by name. When `onDemandAvailable` is false, only billing
+  // groups with a counted commitment are listed, and those with no priced commitment come last, by
+  // name.
   repeated BillingGroupOpportunity billingGroups = 7;
   // What the not-Registered billing groups paid at on-demand rates in `onDemandMonth` for usage an
   // RI or Savings Plan could have covered: the unblended cost of `Usage` line items in the MSP's Cost
@@ -1951,18 +1954,35 @@ message SavingsOpportunities {
   // complete calendar month in UTC, or the month before it during the first five days of a month.
   string onDemandMonth = 11;
   // False when the Cost and Usage Report data could not be read, or is still being calculated
-  // (`onDemandPending`). The expiring figures are still returned, but expiring Database and SageMaker
-  // Savings Plans are priced from the same data, so they are then counted as not priced:
-  // `potentialMonthlySavings`, `estimatedRevenueShare` and each billing group's
-  // `potentialMonthlySavings` and `pricedCommitmentCount` leave them out.
+  // (`onDemandPending`). The expiring figures are still returned, but expiring Savings Plans are
+  // priced from the same data, so they are then counted as not priced: `potentialMonthlySavings`,
+  // `estimatedRevenueShare` and each billing group's `potentialMonthlySavings` and
+  // `pricedCommitmentCount` leave them out. `unreadSavingsPlanCount` says how many.
   bool onDemandAvailable = 12;
   // How many not-Registered tag billing groups were left out of the on-demand figures, since their
   // usage cannot be attributed by account.
   int32 excludedTagBillingGroupCount = 13;
   // True when the Cost and Usage Report data is still being calculated, which is not a failed read.
-  // The on-demand figures are then unset, `onDemandAvailable` is false, and Database and SageMaker
-  // Savings Plans are not priced yet. Request again later to get every figure.
+  // The on-demand figures are then unset, `onDemandAvailable` is false, and expiring Savings Plans are
+  // not priced yet. Request again later to get every figure.
   bool onDemandPending = 14;
+  // Projected monthly savings if the usage in `onDemandSpend` moved to Guaranteed Commitments, after
+  // the risk premium, for `onDemandMonth` as it was. Covers only `pricedOnDemandSpend`, and can be
+  // negative when the commitment would cost more than on demand. Equals the sum of `billingGroups`'
+  // `onDemandSavings`. USD. Unset when `onDemandAvailable` is false.
+  double onDemandSavings = 15;
+  // The part of `onDemandSpend` that has a price under the 1-Year Guarantee, which `onDemandSavings`
+  // covers. 0 when none of it has one, or when there was no `onDemandSpend`. Equals the sum of
+  // `billingGroups`' `pricedOnDemandSpend`. USD. Unset when `onDemandAvailable` is false.
+  double pricedOnDemandSpend = 16;
+  // How many expiring Savings Plans were left unpriced because the Cost and Usage Report data is still
+  // being calculated or could not be read. 0 when `onDemandAvailable` is true. Equals the sum of
+  // `billingGroups`' `unreadSavingsPlanCount`.
+  int32 unreadSavingsPlanCount = 17;
+  // The estimated monthly risk premium behind `onDemandSavings`, at the MSP's rate for the calendar
+  // month after the current one. USD. Unset when `revenueShareAvailable` or `onDemandAvailable` is
+  // false.
+  double onDemandRevenueShare = 18;
 }
 
 // One billing group's share of the Savings Opportunities figures.
@@ -1974,11 +1994,13 @@ message BillingGroupOpportunity {
   // The billing group's registration bucket. Partially Registered or Unregistered.
   RegistrationBucket bucket = 3;
   // This billing group's share of `SavingsOpportunities.potentialMonthlySavings`: the sum over its
-  // priced commitments. USD. Unset when `pricedCommitmentCount` is 0.
+  // priced commitments. Add `onDemandSavings` for the billing group's total. USD. Unset when
+  // `pricedCommitmentCount` is 0.
   double potentialMonthlySavings = 4;
   // This billing group's expiring RIs/SPs counted in `SavingsOpportunities.expiringCommitmentCount`.
   int32 expiringCommitmentCount = 5;
-  // How many of those could be priced. When 0, the billing group has no savings figure.
+  // How many of those could be priced. When 0, the billing group has no savings figure for its
+  // expiring commitments.
   int32 pricedCommitmentCount = 6;
   // This billing group's share of `SavingsOpportunities.onDemandSpend`. USD. Unset for a tag
   // billing group, or when `SavingsOpportunities.onDemandAvailable` is false.
@@ -1993,6 +2015,17 @@ message BillingGroupOpportunity {
   // True for a tag billing group. Its usage cannot be attributed by account, so its on-demand
   // figures are not available.
   bool tagBillingGroup = 10;
+  // This billing group's share of `SavingsOpportunities.onDemandSavings`. USD. Unset for a tag billing
+  // group, or when `SavingsOpportunities.onDemandAvailable` is false.
+  double onDemandSavings = 11;
+  // The part of this billing group's `onDemandSpend` that `onDemandSavings` covers. 0 when none of it
+  // has a price, or when there was no `onDemandSpend`. USD. Unset for a tag billing group, or when
+  // `SavingsOpportunities.onDemandAvailable` is false.
+  double pricedOnDemandSpend = 12;
+  // This billing group's expiring Savings Plans counted in
+  // `SavingsOpportunities.unreadSavingsPlanCount`. Also set for a tag billing group, since a Savings
+  // Plan is priced from the usage it covered, not by account.
+  int32 unreadSavingsPlanCount = 13;
 }
 
 // One expiring RI or SP.
@@ -2070,9 +2103,9 @@ message TermPricing {
   ReservationPrice sageMakerSavingsPlan = 7;
 }
 
-// One usage line an expiring Database or SageMaker Savings Plan covered, with its prices. The usage
-// is from the last complete calendar month in UTC, or the month before it during the first five
-// days of a month; `unitsPerHour` is already per hour, so no month is needed to use it.
+// One usage line an expiring Savings Plan covered, with its prices. The usage is from the last
+// complete calendar month in UTC, or the month before it during the first five days of a month;
+// `unitsPerHour` is already per hour, so no month is needed to use it.
 message SimulatorUsageLine {
   // The AWS service, e.g. `Amazon Relational Database Service`.
   string service = 1;
@@ -2086,12 +2119,17 @@ message SimulatorUsageLine {
   // Units used per hour: the line's usage amount ÷ the month's hours. Fractional, e.g. `0.5` ACU.
   // Used as the line's quantity.
   double unitsPerHour = 5;
-  // Prices for one-year terms, per unit.
+  // Prices for one-year terms, per unit. Unset for a line a Compute or EC2 Instance Savings Plan
+  // covered: both Guaranteed Commitment Plans use its `threeYear` rate.
   TermPricing oneYear = 6;
-  // Prices for three-year terms, per unit.
+  // Prices for three-year terms, per unit. For a line a Compute or EC2 Instance Savings Plan covered,
+  // `computeSavingsPlan` holds the rate its Guaranteed Commitment cost comes from, under both plans.
   TermPricing threeYear = 7;
-  // `EXPIRING_COMMITMENT_TYPE_RI` when the usage is priced as a reserved instance (its usage has a
-  // reserved instance product), `EXPIRING_COMMITMENT_TYPE_SP` when priced from the Savings Plan rate.
+  // `EXPIRING_COMMITMENT_TYPE_RI` when the usage is priced as a reserved instance,
+  // `EXPIRING_COMMITMENT_TYPE_SP` when priced from the Savings Plan rate. A line a Database Savings
+  // Plan covered is priced as a reserved instance when its usage has a reserved instance product. A
+  // line a Compute, EC2 Instance or SageMaker Savings Plan covered is always priced from the Savings
+  // Plan rate, even for EC2 usage, which has a reserved instance product.
   ExpiringCommitmentType pricedAs = 8;
 }
 
@@ -2111,7 +2149,7 @@ message SimulatorInput {
   // The instance type priced, e.g. `m5.large`. For a Savings Plan, its instance family or plan name.
   string instanceType = 5;
   // The AWS region priced, e.g. `ap-northeast-1`. For a Savings Plan, its region, empty for a plan
-  // that isn't regional; a Database or SageMaker Savings Plan's lines carry their own regions.
+  // that isn't regional; its `usageLines` carry their own regions.
   string region = 6;
   // Number of instances covered. `1` for a Savings Plan.
   int32 quantity = 7;
@@ -2125,8 +2163,8 @@ message SimulatorInput {
   TermPricing oneYear = 9;
   // Prices for three-year terms. For a Savings Plan, as `oneYear`.
   TermPricing threeYear = 10;
-  // The usage the Savings Plan covered, one entry per line. Set only for Database and SageMaker
-  // Savings Plans. The Guaranteed Commitment cost comes from the lines' prices; `oneYear` and
+  // The usage the Savings Plan covered, one entry per line. Set for every priced Savings Plan, and
+  // never for an RI. The Guaranteed Commitment cost comes from the lines' prices; `oneYear` and
   // `threeYear` still hold the standard options. The plan is priced under a Guaranteed Commitment
   // Plan only when every line has a price under it.
   repeated SimulatorUsageLine usageLines = 11;

@@ -9816,7 +9816,7 @@
     },
     "/v1/dashboard/opportunities:read": {
       "post": {
-        "summary": "Gets the savings opportunity summary for RIs/SPs expiring within 90 days in billing groups that are\nnot Registered. Only available in Ripple.",
+        "summary": "Gets the savings opportunity summary for billing groups that are not Registered: their RIs/SPs\nexpiring within 90 days, and their on-demand usage. Only available in Ripple.",
         "operationId": "GuaranteedCommitments_GetSavingsOpportunities",
         "responses": {
           "200": {
@@ -37418,7 +37418,7 @@
         "potentialMonthlySavings": {
           "type": "number",
           "format": "double",
-          "description": "This billing group's share of `SavingsOpportunities.potentialMonthlySavings`: the sum over its\npriced commitments. USD. Unset when `pricedCommitmentCount` is 0."
+          "description": "This billing group's share of `SavingsOpportunities.potentialMonthlySavings`: the sum over its\npriced commitments. Add `onDemandSavings` for the billing group's total. USD. Unset when\n`pricedCommitmentCount` is 0."
         },
         "expiringCommitmentCount": {
           "type": "integer",
@@ -37428,7 +37428,7 @@
         "pricedCommitmentCount": {
           "type": "integer",
           "format": "int32",
-          "description": "How many of those could be priced. When 0, the billing group has no savings figure."
+          "description": "How many of those could be priced. When 0, the billing group has no savings figure for its\nexpiring commitments."
         },
         "onDemandSpend": {
           "type": "number",
@@ -37448,6 +37448,21 @@
         "tagBillingGroup": {
           "type": "boolean",
           "description": "True for a tag billing group. Its usage cannot be attributed by account, so its on-demand\nfigures are not available."
+        },
+        "onDemandSavings": {
+          "type": "number",
+          "format": "double",
+          "description": "This billing group's share of `SavingsOpportunities.onDemandSavings`. USD. Unset for a tag billing\ngroup, or when `SavingsOpportunities.onDemandAvailable` is false."
+        },
+        "pricedOnDemandSpend": {
+          "type": "number",
+          "format": "double",
+          "description": "The part of this billing group's `onDemandSpend` that `onDemandSavings` covers. 0 when none of it\nhas a price, or when there was no `onDemandSpend`. USD. Unset for a tag billing group, or when\n`SavingsOpportunities.onDemandAvailable` is false."
+        },
+        "unreadSavingsPlanCount": {
+          "type": "integer",
+          "format": "int32",
+          "description": "This billing group's expiring Savings Plans counted in\n`SavingsOpportunities.unreadSavingsPlanCount`. Also set for a tag billing group, since a Savings\nPlan is priced from the usage it covered, not by account."
         }
       },
       "description": "One billing group's share of the Savings Opportunities figures."
@@ -49221,7 +49236,7 @@
         "potentialMonthlySavings": {
           "type": "number",
           "format": "double",
-          "description": "Projected monthly savings if the expiring RIs/SPs were replaced with GRI. USD."
+          "description": "Projected monthly savings if the expiring RIs/SPs were replaced with GRI. Expiring commitments\nonly: add `onDemandSavings` for the total. USD."
         },
         "existingMonthlySavings": {
           "type": "number",
@@ -49236,7 +49251,7 @@
         "estimatedRevenueShare": {
           "type": "number",
           "format": "double",
-          "description": "Each commitment's estimated monthly risk premium at the MSP's rate for the month after it expires,\nsummed. USD. Unset when `revenueShareAvailable` is false."
+          "description": "Each commitment's estimated monthly risk premium at the MSP's rate for the month after it expires,\nsummed. Expiring commitments only: add `onDemandRevenueShare` for the total. USD. Unset when\n`revenueShareAvailable` is false."
         },
         "revenueShareAvailable": {
           "type": "boolean",
@@ -49256,7 +49271,7 @@
             "type": "object",
             "$ref": "#/definitions/v1BillingGroupOpportunity"
           },
-          "description": "The billing groups behind these figures: each billing group with a counted commitment, and,\nwhen `onDemandAvailable` is true, each billing group with `onDemandSpend` above zero and\nnothing expiring. Billing groups with a priced commitment come first, by\n`potentialMonthlySavings`, highest first; the rest follow by `onDemandSpend`, highest first;\nties by name. When `onDemandAvailable` is false, only billing groups with a counted commitment\nare listed, and those with no priced commitment come last, by name."
+          "description": "The billing groups behind these figures: each billing group with a counted commitment, and,\nwhen `onDemandAvailable` is true, each billing group with `onDemandSpend` above zero and\nnothing expiring. Billing groups with a priced commitment or priced on-demand usage come first,\nby `potentialMonthlySavings` + `onDemandSavings`, highest first; the rest follow by\n`onDemandSpend`, highest first; ties by name. When `onDemandAvailable` is false, only billing\ngroups with a counted commitment are listed, and those with no priced commitment come last, by\nname."
         },
         "onDemandSpend": {
           "type": "number",
@@ -49279,7 +49294,7 @@
         },
         "onDemandAvailable": {
           "type": "boolean",
-          "description": "False when the Cost and Usage Report data could not be read, or is still being calculated\n(`onDemandPending`). The expiring figures are still returned, but expiring Database and SageMaker\nSavings Plans are priced from the same data, so they are then counted as not priced:\n`potentialMonthlySavings`, `estimatedRevenueShare` and each billing group's\n`potentialMonthlySavings` and `pricedCommitmentCount` leave them out."
+          "description": "False when the Cost and Usage Report data could not be read, or is still being calculated\n(`onDemandPending`). The expiring figures are still returned, but expiring Savings Plans are\npriced from the same data, so they are then counted as not priced: `potentialMonthlySavings`,\n`estimatedRevenueShare` and each billing group's `potentialMonthlySavings` and\n`pricedCommitmentCount` leave them out. `unreadSavingsPlanCount` says how many."
         },
         "excludedTagBillingGroupCount": {
           "type": "integer",
@@ -49288,10 +49303,30 @@
         },
         "onDemandPending": {
           "type": "boolean",
-          "description": "True when the Cost and Usage Report data is still being calculated, which is not a failed read.\nThe on-demand figures are then unset, `onDemandAvailable` is false, and Database and SageMaker\nSavings Plans are not priced yet. Request again later to get every figure."
+          "description": "True when the Cost and Usage Report data is still being calculated, which is not a failed read.\nThe on-demand figures are then unset, `onDemandAvailable` is false, and expiring Savings Plans are\nnot priced yet. Request again later to get every figure."
+        },
+        "onDemandSavings": {
+          "type": "number",
+          "format": "double",
+          "description": "Projected monthly savings if the usage in `onDemandSpend` moved to Guaranteed Commitments, after\nthe risk premium, for `onDemandMonth` as it was. Covers only `pricedOnDemandSpend`, and can be\nnegative when the commitment would cost more than on demand. Equals the sum of `billingGroups`'\n`onDemandSavings`. USD. Unset when `onDemandAvailable` is false."
+        },
+        "pricedOnDemandSpend": {
+          "type": "number",
+          "format": "double",
+          "description": "The part of `onDemandSpend` that has a price under the 1-Year Guarantee, which `onDemandSavings`\ncovers. 0 when none of it has one, or when there was no `onDemandSpend`. Equals the sum of\n`billingGroups`' `pricedOnDemandSpend`. USD. Unset when `onDemandAvailable` is false."
+        },
+        "unreadSavingsPlanCount": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many expiring Savings Plans were left unpriced because the Cost and Usage Report data is still\nbeing calculated or could not be read. 0 when `onDemandAvailable` is true. Equals the sum of\n`billingGroups`' `unreadSavingsPlanCount`."
+        },
+        "onDemandRevenueShare": {
+          "type": "number",
+          "format": "double",
+          "description": "The estimated monthly risk premium behind `onDemandSavings`, at the MSP's rate for the calendar\nmonth after the current one. USD. Unset when `revenueShareAvailable` or `onDemandAvailable` is\nfalse."
         }
       },
-      "description": "Savings opportunity summary for RIs/SPs expiring within 90 days in billing groups that are not\nRegistered. Savings and premiums use the simulator's default settings (1-Year Guarantee, 100% coverage,\n100% utilization)."
+      "description": "Savings opportunity summary for billing groups that are not Registered: their RIs/SPs expiring within\n90 days, and their on-demand usage. Savings and premiums use the simulator's default settings (1-Year\nGuarantee, 100% coverage, 100% utilization)."
     },
     "v1Segment": {
       "type": "object",
@@ -49837,7 +49872,7 @@
         },
         "region": {
           "type": "string",
-          "description": "The AWS region priced, e.g. `ap-northeast-1`. For a Savings Plan, its region, empty for a plan\nthat isn't regional; a Database or SageMaker Savings Plan's lines carry their own regions."
+          "description": "The AWS region priced, e.g. `ap-northeast-1`. For a Savings Plan, its region, empty for a plan\nthat isn't regional; its `usageLines` carry their own regions."
         },
         "quantity": {
           "type": "integer",
@@ -49863,7 +49898,7 @@
             "type": "object",
             "$ref": "#/definitions/v1SimulatorUsageLine"
           },
-          "description": "The usage the Savings Plan covered, one entry per line. Set only for Database and SageMaker\nSavings Plans. The Guaranteed Commitment cost comes from the lines' prices; `oneYear` and\n`threeYear` still hold the standard options. The plan is priced under a Guaranteed Commitment\nPlan only when every line has a price under it."
+          "description": "The usage the Savings Plan covered, one entry per line. Set for every priced Savings Plan, and\nnever for an RI. The Guaranteed Commitment cost comes from the lines' prices; `oneYear` and\n`threeYear` still hold the standard options. The plan is priced under a Guaranteed Commitment\nPlan only when every line has a price under it."
         }
       },
       "description": "The simulator's pricing inputs for one expiring commitment."
@@ -49895,18 +49930,18 @@
         },
         "oneYear": {
           "$ref": "#/definitions/v1TermPricing",
-          "description": "Prices for one-year terms, per unit."
+          "description": "Prices for one-year terms, per unit. Unset for a line a Compute or EC2 Instance Savings Plan\ncovered: both Guaranteed Commitment Plans use its `threeYear` rate."
         },
         "threeYear": {
           "$ref": "#/definitions/v1TermPricing",
-          "description": "Prices for three-year terms, per unit."
+          "description": "Prices for three-year terms, per unit. For a line a Compute or EC2 Instance Savings Plan covered,\n`computeSavingsPlan` holds the rate its Guaranteed Commitment cost comes from, under both plans."
         },
         "pricedAs": {
           "$ref": "#/definitions/v1ExpiringCommitmentType",
-          "description": "`EXPIRING_COMMITMENT_TYPE_RI` when the usage is priced as a reserved instance (its usage has a\nreserved instance product), `EXPIRING_COMMITMENT_TYPE_SP` when priced from the Savings Plan rate."
+          "description": "`EXPIRING_COMMITMENT_TYPE_RI` when the usage is priced as a reserved instance,\n`EXPIRING_COMMITMENT_TYPE_SP` when priced from the Savings Plan rate. A line a Database Savings\nPlan covered is priced as a reserved instance when its usage has a reserved instance product. A\nline a Compute, EC2 Instance or SageMaker Savings Plan covered is always priced from the Savings\nPlan rate, even for EC2 usage, which has a reserved instance product."
         }
       },
-      "description": "One usage line an expiring Database or SageMaker Savings Plan covered, with its prices. The usage\nis from the last complete calendar month in UTC, or the month before it during the first five\ndays of a month; `unitsPerHour` is already per hour, so no month is needed to use it."
+      "description": "One usage line an expiring Savings Plan covered, with its prices. The usage is from the last\ncomplete calendar month in UTC, or the month before it during the first five days of a month;\n`unitsPerHour` is already per hour, so no month is needed to use it."
     },
     "v1SpDetails": {
       "type": "object",
