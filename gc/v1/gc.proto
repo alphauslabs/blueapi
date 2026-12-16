@@ -2869,6 +2869,35 @@ message WavePurchaseNotification {
 
   // When the setting was last updated, RFC3339. Empty if never saved.
   string updatedAt = 5;
+
+  // Details of each saved channel, in notificationChannelIds order. SSO users share their root
+  // user's setting, so it can hold channels another user added; the caller's page lists only
+  // their own channels and uses this to show the others.
+  repeated WavePurchaseNotificationChannel channels = 6;
+}
+
+// A channel saved on a Wave user's GC notification setting. Never includes destinations
+// (email addresses or webhook URLs).
+message WavePurchaseNotificationChannel {
+  // The channel ID.
+  string id = 1;
+
+  // The channel's display name. Empty when the channel was deleted.
+  string name = 2;
+
+  // The channel type: "email", "slack" or "msteams". Empty when the channel was deleted.
+  string type = 3;
+
+  // Whether the channel can receive notifications: an existing Wave channel that is enabled and
+  // has a destination.
+  bool usable = 4;
+
+  // Whether the caller created the channel. False for a channel another user of the shared
+  // setting added (for example an SSO user on the root user's setting).
+  bool ownedByCaller = 5;
+
+  // Whether the channel no longer exists.
+  bool deleted = 6;
 }
 
 // A Ripple notification channel the MSP can choose. Never includes destinations
