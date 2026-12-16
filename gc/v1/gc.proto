@@ -1150,7 +1150,9 @@ message UpdateWavePurchaseNotificationRequest {
   // notifySubmitted and notifyActivated must be true.
   optional bool notifyActivated = 3;
 
-  // The caller's own Wave notification channel IDs to notify. Replaces the stored list.
+  // The Wave notification channel IDs to notify. Replaces the stored list. Newly added IDs must
+  // be the caller's own channels; IDs already stored, including ones another user of a shared
+  // setting added, may be kept.
   repeated string notificationChannelIds = 4;
 }
 
@@ -2855,8 +2857,10 @@ message BillingGroupPurchaseNotification {
   optional bool notifyActivated = 7;
 }
 
-// A Wave user's own GC notification setting. It covers the billing groups the user can see:
-// their own company, or the members of their access group.
+// A Wave user's GC notification setting: the sub-user's own, else the root user's. SSO users
+// share the root user's setting (as in Budget Alerts), so its channels may have been added by
+// different users; see `channels`. It covers the billing groups the user can see: their own
+// company, or the members of their access group.
 message WavePurchaseNotification {
   // Whether GC purchases are notified to this Wave user.
   bool enabled = 1;
