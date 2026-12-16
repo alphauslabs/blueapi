@@ -389,24 +389,28 @@ service GuaranteedCommitments {
     };
   }
 
-  // Wave only. Gets the calling Wave user's own GC notification setting. The user is the
-  // sub-user when signed in as one, else the root user; no user or company ID is taken. When
-  // none has been saved, the setting is disabled with notifySubmitted and notifyActivated true
-  // and no channels. The user's Wave notification channels are listed by the Wave
-  // notification API, not here. Ripple callers get PERMISSION_DENIED.
+  // Wave only. Gets the calling Wave user's GC notification setting. It belongs to the sub-user
+  // when signed in as one, else the root user; SSO users share the root user's setting, as in
+  // Budget Alerts. No user or company ID is taken. When none has been saved, the setting is
+  // disabled with notifySubmitted and notifyActivated true and no channels. `channels` describes
+  // each saved channel, including ones another user of a shared setting added; the caller's own
+  // channels to choose from are listed by the Wave notification API. Ripple callers get
+  // PERMISSION_DENIED.
   rpc GetWavePurchaseNotification(GetWavePurchaseNotificationRequest) returns (WavePurchaseNotification) {
     option (google.api.http) = {
       get: "/v1/wave/purchase-notification"
     };
   }
 
-  // Wave only. Updates the calling Wave user's own GC notification setting. enabled and
-  // notificationChannelIds replace the stored values; an omitted notifySubmitted or
-  // notifyActivated keeps its stored value (true when nothing is stored). Newly added channel
-  // IDs must be the caller's own Wave notification channels, enabled and with a destination;
-  // channels already saved are not re-checked. When enabled, at least one selected channel must
-  // be the caller's, enabled and have a destination, and at least one of notifySubmitted and
-  // notifyActivated must be true after omitted values are filled in; otherwise the call fails
+  // Wave only. Updates the calling Wave user's GC notification setting (shared with the root
+  // user for SSO users, as in Get). enabled and notificationChannelIds replace the stored
+  // values; an omitted notifySubmitted or notifyActivated keeps its stored value (true when
+  // nothing is stored). Newly added channel IDs must be the caller's own Wave notification
+  // channels, enabled and with a destination; channels already saved are not re-checked, so a
+  // shared setting keeps channels other users added. When enabled, at least one selected
+  // channel, kept or newly added, must be a Wave channel that is enabled and has a destination,
+  // and at least one of notifySubmitted and notifyActivated must be true after omitted values
+  // are filled in; otherwise the call fails
   // with INVALID_ARGUMENT and nothing is stored. A disabled setting may have no channels and
   // both false. Notifications are sent in the user's Wave language. Ripple callers get
   // PERMISSION_DENIED.
@@ -1146,7 +1150,9 @@ message UpdateWavePurchaseNotificationRequest {
   // notifySubmitted and notifyActivated must be true.
   optional bool notifyActivated = 3;
 
-  // The caller's own Wave notification channel IDs to notify. Replaces the stored list.
+  // The Wave notification channel IDs to notify. Replaces the stored list. Newly added IDs must
+  // be the caller's own channels; IDs already stored, including ones another user of a shared
+  // setting added, may be kept.
   repeated string notificationChannelIds = 4;
 }
 
@@ -2851,8 +2857,10 @@ message BillingGroupPurchaseNotification {
   optional bool notifyActivated = 7;
 }
 
-// A Wave user's own GC notification setting. It covers the billing groups the user can see:
-// their own company, or the members of their access group.
+// A Wave user's GC notification setting: the sub-user's own, else the root user's. SSO users
+// share the root user's setting (as in Budget Alerts), so its channels may have been added by
+// different users; see `channels`. It covers the billing groups the user can see: their own
+// company, or the members of their access group.
 message WavePurchaseNotification {
   // Whether GC purchases are notified to this Wave user.
   bool enabled = 1;
@@ -2863,12 +2871,43 @@ message WavePurchaseNotification {
   // Whether an activated plan (completed by Archera) is notified. True when never saved.
   bool notifyActivated = 3;
 
-  // The user's Wave notification channel IDs, as stored. An ID missing from the user's
-  // channels refers to a channel that has since been deleted.
+  // The setting's Wave notification channel IDs, as stored. On a shared setting some may have
+  // been added by another user, so an ID missing from the caller's own channels is not
+  // necessarily deleted: see `channels` (`deleted`, `ownedByCaller`).
   repeated string notificationChannelIds = 4;
 
   // When the setting was last updated, RFC3339. Empty if never saved.
   string updatedAt = 5;
+
+  // Details of each saved channel, in notificationChannelIds order. SSO users share their root
+  // user's setting, so it can hold channels another user added; the caller's page lists only
+  // their own channels and uses this to show the others.
+  repeated WavePurchaseNotificationChannel channels = 6;
+}
+
+// A channel saved on a Wave user's GC notification setting. Never includes destinations
+// (email addresses or webhook URLs).
+message WavePurchaseNotificationChannel {
+  // The channel ID.
+  string id = 1;
+
+  // The channel's display name. Empty when the channel was deleted.
+  string name = 2;
+
+  // The channel type: "email", "slack" or "msteams". Empty when the channel was deleted.
+  string type = 3;
+
+  // Whether the channel can receive notifications: an existing Wave channel that is enabled and
+  // has a destination.
+  bool usable = 4;
+
+  // Whether the caller created the channel. False for a channel another user of the shared
+  // setting added (for example an SSO user on the root user's setting), and always false when
+  // deleted is true, since a deleted channel's owner is no longer known.
+  bool ownedByCaller = 5;
+
+  // Whether the channel no longer exists.
+  bool deleted = 6;
 }
 
 // A Ripple notification channel the MSP can choose. Never includes destinations
