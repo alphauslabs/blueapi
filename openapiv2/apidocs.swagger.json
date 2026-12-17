@@ -7503,6 +7503,303 @@
         ]
       }
     },
+    "/v1/budgetPeriods": {
+      "get": {
+        "summary": "Wave only. Lists the caller's budgets whose period shares at least one month with\n[start_month, end_month], ordered by `start_month`, then `id`.\nThe budgets are those of the caller's Wave root user, limited by the caller's role scope\n(`ReadBudgets` / `ModifyBudgets` policies with key `account_id` or `group_id`); `scope` in the\nresponse says whether the results were limited.\nSupported vendors: \"aws\". Other vendors return Unimplemented.",
+        "description": "Every error below carries one google.rpc.ErrorInfo with domain \"blue.alphaus.cloud\" and the\nlisted reason. Rejections by the gateway (HTTP 403 for a role without the permission) or by\nthe REST proxy before the service is called keep their existing bodies, without ErrorInfo.\n\n[ERRORS]\n- InvalidArgument:\n  - INVALID_MONTH: `start_month` or `end_month` is empty or not YYYY-MM.\n  - INVALID_PERIOD: `start_month` is after `end_month`.\n  - INVALID_PAGE_SIZE: `page_size` is negative.\n  - INVALID_PAGE_TOKEN: `page_token` is malformed or was issued for another filter.\n  - INVALID_ARGUMENT: any other malformed field.\n- PermissionDenied:\n  - WAVE_USER_REQUIRED: the caller is not a Wave user (for example, a Ripple token).\n  - PERMISSION_CHECK_FAILED: the caller's permissions could not be read.\n- Unimplemented:\n  - VENDOR_NOT_SUPPORTED: `vendor` is not supported.\n- Internal:\n  - INTERNAL: unexpected failure.",
+        "operationId": "Cost_ListBudgetPeriods",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListBudgetPeriodsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/googlerpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "vendor",
+            "description": "Required. Accepted value: \"aws\".",
+            "in": "query",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "startMonth",
+            "description": "Required. First month of the range, in YYYY-MM format.",
+            "in": "query",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "endMonth",
+            "description": "Required. Last month of the range, in YYYY-MM format, not earlier than `start_month`.",
+            "in": "query",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "level",
+            "description": "Optional. Only budgets of this kind of target: \"account\" or \"acctgroup\".",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "targetIds",
+            "description": "Optional. Only budgets for these account or cost center IDs.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "pageSize",
+            "description": "Optional. The maximum number of budgets to return. Default 50; values above 200 are treated\nas 200. Negative values return InvalidArgument.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "pageToken",
+            "description": "Optional. `next_page_token` from the previous response, sent with the same filter.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "Cost"
+        ]
+      },
+      "post": {
+        "summary": "Wave only. Creates a budget for an account (`level` \"account\") or a cost center\n(`level` \"acctgroup\") of the caller.\nTwo budgets for the same `vendor`, `level` and `target_id` may not share a month.\n`request_id` makes the call safe to retry: a create whose `request_id` matches an existing\nbudget created with it returns that budget instead of creating another. Over REST, send it as\nthe `requestId` query parameter; a `requestId` key in the body is ignored.\nSupported vendors: \"aws\". Other vendors return Unimplemented.",
+        "description": "Errors carry ErrorInfo as described in ListBudgetPeriods.\n\n[ERRORS]\n- InvalidArgument:\n  - INVALID_MONTH: a month is not YYYY-MM.\n  - INVALID_PERIOD: `start_month` is after `end_month`, the period is longer than 120 months,\n    or `months` does not hold every month of the period exactly once.\n  - INVALID_AMOUNT: an amount is not a plain non-negative decimal, has more than 29 integer\n    digits, or has more fraction digits than the currency allows.\n  - INVALID_CURRENCY: `currency_code` is not \"USD\" or \"JPY\".\n  - INVALID_REQUEST_ID: `request_id` is not a UUID in its 36-character form.\n  - REQUEST_ID_REUSED: `request_id` was used for a budget with another `vendor`, `level` or\n    `target_id`.\n  - INVALID_ARGUMENT: any other malformed field.\n- PermissionDenied:\n  - WAVE_USER_REQUIRED: the caller is not a Wave user (for example, a Ripple token).\n  - BUDGET_TARGET_OUT_OF_SCOPE: the target is outside the caller's role scope.\n  - PERMISSION_CHECK_FAILED: the caller's permissions could not be read.\n- NotFound:\n  - TARGET_NOT_FOUND: the account or cost center does not belong to the caller.\n- AlreadyExists:\n  - BUDGET_PERIOD_OVERLAP: another budget for the same target shares a month.\n- Unimplemented:\n  - VENDOR_NOT_SUPPORTED: `vendor` is not supported.\n- Internal:\n  - INTERNAL: unexpected failure.",
+        "operationId": "Cost_CreateBudgetPeriod",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1BudgetPeriod"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/googlerpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "budgetPeriod",
+            "description": "Required. The budget to create. `id`, `create_time`, `update_time` and `etag` are ignored.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1BudgetPeriod",
+              "required": [
+                "budgetPeriod"
+              ]
+            }
+          },
+          {
+            "name": "requestId",
+            "description": "Optional. A UUID in its 36-character form (8-4-4-4-12) that makes the create safe to retry.\nOver REST, send it as the `requestId` query parameter.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "Cost"
+        ]
+      }
+    },
+    "/v1/budgetPeriods/{budgetPeriod.id}": {
+      "patch": {
+        "summary": "Wave only. Updates one of the caller's budgets.\nApplies the fields named in `update_mask` (proto or JSON names), or every field sent when it is\nomitted. A change of `start_month`, `end_month` or `currency_code` must also send `months`:\namounts are never converted. `vendor`, `level` and `target_id` cannot change.\nWhen `budget_period.etag` is set and the budget has changed since, the call fails with Aborted.",
+        "description": "Errors carry ErrorInfo as described in ListBudgetPeriods.\n\n[ERRORS]\n- InvalidArgument:\n  - INVALID_MONTH: a month is not YYYY-MM.\n  - INVALID_PERIOD: the updated period is reversed or longer than 120 months, or `months` does\n    not hold every month of it exactly once.\n  - INVALID_AMOUNT: an amount is not a plain non-negative decimal, has more than 29 integer\n    digits, or has more fraction digits than the currency allows.\n  - INVALID_CURRENCY: `currency_code` is not \"USD\" or \"JPY\", or it changes without `months`.\n  - IMMUTABLE_FIELD: the update changes `vendor`, `level` or `target_id`.\n  - INVALID_ARGUMENT: an unknown `update_mask` path or any other malformed field.\n- PermissionDenied:\n  - WAVE_USER_REQUIRED: the caller is not a Wave user (for example, a Ripple token).\n  - PERMISSION_CHECK_FAILED: the caller's permissions could not be read.\n- NotFound:\n  - BUDGET_PERIOD_NOT_FOUND: no such budget for the caller, or it is outside the caller's role\n    scope.\n- AlreadyExists:\n  - BUDGET_PERIOD_OVERLAP: another budget for the same target shares a month.\n- Aborted:\n  - BUDGET_PERIOD_CHANGED: `budget_period.etag` does not match the stored budget.\n- Internal:\n  - INTERNAL: unexpected failure.",
+        "operationId": "Cost_UpdateBudgetPeriod",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1BudgetPeriod"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/googlerpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "budgetPeriod.id",
+            "description": "The budget ID, a UUID v4 set by the server. Ignored on create. On update, the budget to\nupdate (filled from the URL path over REST).",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "budgetPeriod",
+            "description": "Required. The budget to update, identified by `id`, with the new values. Over REST, the body\nmay hold only the fields to update: the `required` list of the BudgetPeriod schema applies to\ncreate.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "vendor": {
+                  "type": "string",
+                  "description": "The vendor. Accepted value: \"aws\". Cannot change after create."
+                },
+                "level": {
+                  "type": "string",
+                  "description": "The kind of target: \"account\" or \"acctgroup\" (cost center). Cannot change after create."
+                },
+                "targetId": {
+                  "type": "string",
+                  "description": "The account ID, or the cost center ID (\"grp-...\"). Cannot change after create."
+                },
+                "startMonth": {
+                  "type": "string",
+                  "description": "First month of the budget, in YYYY-MM format."
+                },
+                "endMonth": {
+                  "type": "string",
+                  "description": "Last month of the budget, in YYYY-MM format, inclusive. At most 120 months from `start_month`,\nboth ends included."
+                },
+                "currencyCode": {
+                  "type": "string",
+                  "description": "ISO 4217 code of the budget's currency: \"USD\" or \"JPY\"."
+                },
+                "months": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "$ref": "#/definitions/v1BudgetPeriodMonth"
+                  },
+                  "description": "One entry for every month from `start_month` to `end_month`, each month exactly once.\nReturned in ascending order."
+                },
+                "createTime": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "When the budget was created.",
+                  "readOnly": true
+                },
+                "updateTime": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "When the budget was last changed.",
+                  "readOnly": true
+                },
+                "etag": {
+                  "type": "string",
+                  "description": "Changes whenever the budget changes. Send it back on update to fail with Aborted if the budget\nchanged since it was read; omit it to skip that check."
+                }
+              },
+              "title": "Required. The budget to update, identified by `id`, with the new values. Over REST, the body\nmay hold only the fields to update: the `required` list of the BudgetPeriod schema applies to\ncreate.",
+              "required": [
+                "vendor",
+                "level",
+                "targetId",
+                "startMonth",
+                "endMonth",
+                "currencyCode",
+                "months"
+              ]
+            }
+          }
+        ],
+        "tags": [
+          "Cost"
+        ]
+      }
+    },
+    "/v1/budgetPeriods/{id}": {
+      "get": {
+        "summary": "Wave only. Gets one of the caller's budgets.\nA budget of another root user, or outside the caller's role scope, returns NotFound, the same\nas a missing one.",
+        "description": "Errors carry ErrorInfo as described in ListBudgetPeriods.\n\n[ERRORS]\n- InvalidArgument:\n  - INVALID_ARGUMENT: `id` is empty or malformed.\n- PermissionDenied:\n  - WAVE_USER_REQUIRED: the caller is not a Wave user (for example, a Ripple token).\n  - PERMISSION_CHECK_FAILED: the caller's permissions could not be read.\n- NotFound:\n  - BUDGET_PERIOD_NOT_FOUND: no such budget for the caller.\n- Internal:\n  - INTERNAL: unexpected failure.",
+        "operationId": "Cost_GetBudgetPeriod",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1BudgetPeriod"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/googlerpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "description": "Required. The budget ID.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "Cost"
+        ]
+      },
+      "delete": {
+        "summary": "Wave only. Deletes one of the caller's budgets.\nWhen `etag` is set and the budget has changed since, the call fails with Aborted. Over REST,\nsend it as the `etag` query parameter.",
+        "description": "Errors carry ErrorInfo as described in ListBudgetPeriods.\n\n[ERRORS]\n- InvalidArgument:\n  - INVALID_ARGUMENT: `id` is empty or malformed.\n- PermissionDenied:\n  - WAVE_USER_REQUIRED: the caller is not a Wave user (for example, a Ripple token).\n  - PERMISSION_CHECK_FAILED: the caller's permissions could not be read.\n- NotFound:\n  - BUDGET_PERIOD_NOT_FOUND: no such budget for the caller, or it is outside the caller's role\n    scope.\n- Aborted:\n  - BUDGET_PERIOD_CHANGED: `etag` does not match the stored budget.\n- Internal:\n  - INTERNAL: unexpected failure.",
+        "operationId": "Cost_DeleteBudgetPeriod",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {}
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/googlerpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "description": "Required. The budget ID.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "etag",
+            "description": "Optional. The `etag` read with the budget. Over REST, send it as the `etag` query parameter.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "Cost"
+        ]
+      }
+    },
     "/v1/categories": {
       "get": {
         "summary": "Retrieve the categories to be utilized in the creation of the cost group.",
@@ -35715,6 +36012,16 @@
       },
       "description": "WORK-IN-PROGRESS: totalInvoiceLayout resource definition."
     },
+    "typeDecimal": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string",
+          "description": "The decimal value, as a string.\n\nThe string representation consists of an optional sign, `+` (`U+002B`)\nor `-` (`U+002D`), followed by a sequence of zero or more decimal digits\n(\"the integer\"), optionally followed by a fraction, optionally followed\nby an exponent. An empty string **should** be interpreted as `0`.\n\nThe fraction consists of a decimal point followed by zero or more decimal\ndigits. The string must contain at least one digit in either the integer\nor the fraction. The number formed by the sign, the integer and the\nfraction is referred to as the significand.\n\nThe exponent consists of the character `e` (`U+0065`) or `E` (`U+0045`)\nfollowed by one or more decimal digits.\n\nServices **should** normalize decimal values before storing them by:\n\n  - Removing an explicitly-provided `+` sign (`+2.5` -\u003e `2.5`).\n  - Replacing a zero-length integer value with `0` (`.5` -\u003e `0.5`).\n  - Coercing the exponent character to upper-case, with explicit sign\n    (`2.5e8` -\u003e `2.5E+8`).\n  - Removing an explicitly-provided zero exponent (`2.5E0` -\u003e `2.5`).\n\nServices **may** perform additional normalization based on its own needs\nand the internal decimal implementation selected, such as shifting the\ndecimal point and exponent value together (example: `2.5E-1` \u003c-\u003e `0.25`).\nAdditionally, services **may** preserve trailing zeroes in the fraction\nto indicate increased precision, but are not required to do so.\n\nNote that only the `.` character is supported to divide the integer\nand the fraction; `,` **should not** be supported regardless of locale.\nAdditionally, thousand separators **should not** be supported. If a\nservice does support them, values **must** be normalized.\n\nThe ENBF grammar is:\n\n    DecimalString =\n      '' | [Sign] Significand [Exponent];\n\n    Sign = '+' | '-';\n\n    Significand =\n      Digits ['.'] [Digits] | [Digits] '.' Digits;\n\n    Exponent = ('e' | 'E') [Sign] Digits;\n\n    Digits = { '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' };\n\nServices **should** clearly document the range of supported values, the\nmaximum supported precision (total number of digits), and, if applicable,\nthe scale (number of digits after the decimal point), as well as how it\nbehaves when receiving out-of-bounds values.\n\nServices **may** choose to accept values passed as input even when the\nvalue has a higher precision or scale than the service supports, and\n**should** round the value to fit the supported scale. Alternatively, the\nservice **may** error with `400 Bad Request` (`INVALID_ARGUMENT` in gRPC)\nif precision would be lost.\n\nServices **should** error with `400 Bad Request` (`INVALID_ARGUMENT` in\ngRPC) if the service receives a value outside of the supported range."
+        }
+      },
+      "description": "A representation of a decimal value, such as 2.5. Clients may convert values\ninto language-native decimal formats, such as Java's\n[BigDecimal](https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/math/BigDecimal.html)\nor Python's\n[decimal.Decimal](https://docs.python.org/3/library/decimal.html)."
+    },
     "v1AbcAccount": {
       "type": "object",
       "properties": {
@@ -37748,6 +38055,102 @@
         }
       },
       "description": "Request message for the BudgetAlerts rpc."
+    },
+    "v1BudgetPeriod": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The budget ID, a UUID v4 set by the server. Ignored on create. On update, the budget to\nupdate (filled from the URL path over REST).",
+          "readOnly": true
+        },
+        "vendor": {
+          "type": "string",
+          "description": "The vendor. Accepted value: \"aws\". Cannot change after create."
+        },
+        "level": {
+          "type": "string",
+          "description": "The kind of target: \"account\" or \"acctgroup\" (cost center). Cannot change after create."
+        },
+        "targetId": {
+          "type": "string",
+          "description": "The account ID, or the cost center ID (\"grp-...\"). Cannot change after create."
+        },
+        "startMonth": {
+          "type": "string",
+          "description": "First month of the budget, in YYYY-MM format."
+        },
+        "endMonth": {
+          "type": "string",
+          "description": "Last month of the budget, in YYYY-MM format, inclusive. At most 120 months from `start_month`,\nboth ends included."
+        },
+        "currencyCode": {
+          "type": "string",
+          "description": "ISO 4217 code of the budget's currency: \"USD\" or \"JPY\"."
+        },
+        "months": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1BudgetPeriodMonth"
+          },
+          "description": "One entry for every month from `start_month` to `end_month`, each month exactly once.\nReturned in ascending order."
+        },
+        "createTime": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the budget was created.",
+          "readOnly": true
+        },
+        "updateTime": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the budget was last changed.",
+          "readOnly": true
+        },
+        "etag": {
+          "type": "string",
+          "description": "Changes whenever the budget changes. Send it back on update to fail with Aborted if the budget\nchanged since it was read; omit it to skip that check."
+        }
+      },
+      "description": "A Wave budget for one account or cost center, with its own currency and one amount per month\nfrom `start_month` to `end_month`.",
+      "required": [
+        "vendor",
+        "level",
+        "targetId",
+        "startMonth",
+        "endMonth",
+        "currencyCode",
+        "months"
+      ]
+    },
+    "v1BudgetPeriodMonth": {
+      "type": "object",
+      "properties": {
+        "yearMonth": {
+          "type": "string",
+          "description": "The month, in YYYY-MM format."
+        },
+        "amount": {
+          "$ref": "#/definitions/typeDecimal",
+          "description": "The amount in the budget's currency: a plain non-negative decimal string, for example\n{\"value\": \"1234.56\"}, with at most 29 integer digits and no more fraction digits than the\ncurrency allows (\"USD\" 2, \"JPY\" 0). Returned with exactly the currency's fraction digits."
+        }
+      },
+      "description": "The budget amount for one month.",
+      "required": [
+        "yearMonth",
+        "amount"
+      ]
+    },
+    "v1BudgetPeriodScope": {
+      "type": "string",
+      "enum": [
+        "BUDGET_PERIOD_SCOPE_UNSPECIFIED",
+        "BUDGET_PERIOD_SCOPE_ALL",
+        "BUDGET_PERIOD_SCOPE_PERMITTED_TARGETS"
+      ],
+      "default": "BUDGET_PERIOD_SCOPE_UNSPECIFIED",
+      "description": "Which budgets a ListBudgetPeriods response covers.\n\n - BUDGET_PERIOD_SCOPE_UNSPECIFIED: Not used in responses.\n - BUDGET_PERIOD_SCOPE_ALL: Every budget of the caller's root user.\n - BUDGET_PERIOD_SCOPE_PERMITTED_TARGETS: Only the budgets for the accounts and cost centers the caller's role allows."
     },
     "v1BulkCreateBillingGroupRequest": {
       "type": "object",
@@ -45639,6 +46042,31 @@
           "type": "string"
         }
       }
+    },
+    "v1ListBudgetPeriodsResponse": {
+      "type": "object",
+      "properties": {
+        "budgetPeriods": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1BudgetPeriod"
+          },
+          "description": "The budgets of this page.",
+          "readOnly": true
+        },
+        "nextPageToken": {
+          "type": "string",
+          "description": "Token for the next page. Empty on the last page.",
+          "readOnly": true
+        },
+        "scope": {
+          "$ref": "#/definitions/v1BudgetPeriodScope",
+          "description": "Whether the results cover every budget of the root user (BUDGET_PERIOD_SCOPE_ALL) or only\nthe targets the caller's role allows (BUDGET_PERIOD_SCOPE_PERMITTED_TARGETS).",
+          "readOnly": true
+        }
+      },
+      "description": "Response message for the Cost.ListBudgetPeriods rpc."
     },
     "v1ListBudgetsRequest": {
       "type": "object",
