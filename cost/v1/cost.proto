@@ -25,6 +25,7 @@ import "google/protobuf/empty.proto";
 import "protoc-gen-openapiv2/options/annotations.proto";
 import "google/protobuf/field_mask.proto";
 import "google/protobuf/timestamp.proto";
+import "google/type/decimal.proto";
 
 option go_package = "github.com/alphauslabs/blueapi/cost";
 option java_package = "cloud.alphaus.api.cost";
@@ -603,6 +604,162 @@ service Cost {
   rpc ListBillingGroupExchangeRates(ListBillingGroupExchangeRatesRequest) returns (ListBillingGroupExchangeRatesResponse) {
     option (google.api.http) = {
       get: "/v1/{vendor}/billinggroupexchangerates"
+    };
+  }
+
+  // Wave only. Lists the caller's budgets whose period shares at least one month with
+  // [start_month, end_month], ordered by `start_month`, then `id`.
+  // The budgets are those of the caller's Wave root user, limited by the caller's role scope
+  // (`ReadBudgets` / `ModifyBudgets` policies with key `account_id` or `group_id`); `scope` in the
+  // response says whether the results were limited.
+  // Supported vendors: "aws". Other vendors return Unimplemented.
+  //
+  // Every error below carries one google.rpc.ErrorInfo with domain "blue.alphaus.cloud" and the
+  // listed reason. Rejections by the gateway (HTTP 403 for a role without the permission) or by
+  // the REST proxy before the service is called keep their existing bodies, without ErrorInfo.
+  //
+  // [ERRORS]
+  // - InvalidArgument:
+  //   - INVALID_MONTH: `start_month` or `end_month` is empty or not YYYY-MM.
+  //   - INVALID_PERIOD: `start_month` is after `end_month`.
+  //   - INVALID_PAGE_SIZE: `page_size` is negative.
+  //   - INVALID_PAGE_TOKEN: `page_token` is malformed or was issued for another filter.
+  //   - INVALID_ARGUMENT: any other malformed field.
+  // - PermissionDenied:
+  //   - WAVE_USER_REQUIRED: the caller is not a Wave user (for example, a Ripple token).
+  //   - PERMISSION_CHECK_FAILED: the caller's permissions could not be read.
+  // - Unimplemented:
+  //   - VENDOR_NOT_SUPPORTED: `vendor` is not supported.
+  // - Internal:
+  //   - INTERNAL: unexpected failure.
+  rpc ListBudgetPeriods(ListBudgetPeriodsRequest) returns (ListBudgetPeriodsResponse) {
+    option (google.api.http) = {
+      get: "/v1/budgetPeriods"
+    };
+  }
+
+  // Wave only. Gets one of the caller's budgets.
+  // A budget of another root user, or outside the caller's role scope, returns NotFound, the same
+  // as a missing one.
+  //
+  // Errors carry ErrorInfo as described in ListBudgetPeriods.
+  //
+  // [ERRORS]
+  // - InvalidArgument:
+  //   - INVALID_ARGUMENT: `id` is empty or malformed.
+  // - PermissionDenied:
+  //   - WAVE_USER_REQUIRED: the caller is not a Wave user (for example, a Ripple token).
+  //   - PERMISSION_CHECK_FAILED: the caller's permissions could not be read.
+  // - NotFound:
+  //   - BUDGET_PERIOD_NOT_FOUND: no such budget for the caller.
+  // - Internal:
+  //   - INTERNAL: unexpected failure.
+  rpc GetBudgetPeriod(GetBudgetPeriodRequest) returns (BudgetPeriod) {
+    option (google.api.http) = {
+      get: "/v1/budgetPeriods/{id}"
+    };
+  }
+
+  // Wave only. Creates a budget for an account (`level` "account") or a cost center
+  // (`level` "acctgroup") of the caller.
+  // Two budgets for the same `vendor`, `level` and `target_id` may not share a month.
+  // `request_id` makes the call safe to retry: a create whose `request_id` matches an existing
+  // budget created with it returns that budget instead of creating another. Over REST, send it as
+  // the `requestId` query parameter; a `requestId` key in the body is ignored.
+  // Supported vendors: "aws". Other vendors return Unimplemented.
+  //
+  // Errors carry ErrorInfo as described in ListBudgetPeriods.
+  //
+  // [ERRORS]
+  // - InvalidArgument:
+  //   - INVALID_MONTH: a month is not YYYY-MM.
+  //   - INVALID_PERIOD: `start_month` is after `end_month`, the period is longer than 120 months,
+  //     or `months` does not hold every month of the period exactly once.
+  //   - INVALID_AMOUNT: an amount is not a plain non-negative decimal, has more than 29 integer
+  //     digits, or has more fraction digits than the currency allows.
+  //   - INVALID_CURRENCY: `currency_code` is not "USD" or "JPY".
+  //   - INVALID_REQUEST_ID: `request_id` is not a UUID in its 36-character form.
+  //   - REQUEST_ID_REUSED: `request_id` was used for a budget with another `vendor`, `level` or
+  //     `target_id`.
+  //   - INVALID_ARGUMENT: any other malformed field.
+  // - PermissionDenied:
+  //   - WAVE_USER_REQUIRED: the caller is not a Wave user (for example, a Ripple token).
+  //   - BUDGET_TARGET_OUT_OF_SCOPE: the target is outside the caller's role scope.
+  //   - PERMISSION_CHECK_FAILED: the caller's permissions could not be read.
+  // - NotFound:
+  //   - TARGET_NOT_FOUND: the account or cost center does not belong to the caller.
+  // - AlreadyExists:
+  //   - BUDGET_PERIOD_OVERLAP: another budget for the same target shares a month.
+  // - Unimplemented:
+  //   - VENDOR_NOT_SUPPORTED: `vendor` is not supported.
+  // - Internal:
+  //   - INTERNAL: unexpected failure.
+  rpc CreateBudgetPeriod(CreateBudgetPeriodRequest) returns (BudgetPeriod) {
+    option (google.api.http) = {
+      post: "/v1/budgetPeriods"
+      body: "budget_period"
+    };
+  }
+
+  // Wave only. Updates one of the caller's budgets.
+  // Applies the fields named in `update_mask` (proto or JSON names), or every field sent when it is
+  // omitted. A change of `start_month`, `end_month` or `currency_code` must also send `months`:
+  // amounts are never converted. `vendor`, `level` and `target_id` cannot change.
+  // When `budget_period.etag` is set and the budget has changed since, the call fails with Aborted.
+  //
+  // Errors carry ErrorInfo as described in ListBudgetPeriods.
+  //
+  // [ERRORS]
+  // - InvalidArgument:
+  //   - INVALID_MONTH: a month is not YYYY-MM.
+  //   - INVALID_PERIOD: the updated period is reversed or longer than 120 months, or `months` does
+  //     not hold every month of it exactly once.
+  //   - INVALID_AMOUNT: an amount is not a plain non-negative decimal, has more than 29 integer
+  //     digits, or has more fraction digits than the currency allows.
+  //   - INVALID_CURRENCY: `currency_code` is not "USD" or "JPY", or it changes without `months`.
+  //   - IMMUTABLE_FIELD: the update changes `vendor`, `level` or `target_id`.
+  //   - INVALID_ARGUMENT: an unknown `update_mask` path or any other malformed field.
+  // - PermissionDenied:
+  //   - WAVE_USER_REQUIRED: the caller is not a Wave user (for example, a Ripple token).
+  //   - PERMISSION_CHECK_FAILED: the caller's permissions could not be read.
+  // - NotFound:
+  //   - BUDGET_PERIOD_NOT_FOUND: no such budget for the caller, or it is outside the caller's role
+  //     scope.
+  // - AlreadyExists:
+  //   - BUDGET_PERIOD_OVERLAP: another budget for the same target shares a month.
+  // - Aborted:
+  //   - BUDGET_PERIOD_CHANGED: `budget_period.etag` does not match the stored budget.
+  // - Internal:
+  //   - INTERNAL: unexpected failure.
+  rpc UpdateBudgetPeriod(UpdateBudgetPeriodRequest) returns (BudgetPeriod) {
+    option (google.api.http) = {
+      patch: "/v1/budgetPeriods/{budget_period.id}"
+      body: "budget_period"
+    };
+  }
+
+  // Wave only. Deletes one of the caller's budgets.
+  // When `etag` is set and the budget has changed since, the call fails with Aborted. Over REST,
+  // send it as the `etag` query parameter.
+  //
+  // Errors carry ErrorInfo as described in ListBudgetPeriods.
+  //
+  // [ERRORS]
+  // - InvalidArgument:
+  //   - INVALID_ARGUMENT: `id` is empty or malformed.
+  // - PermissionDenied:
+  //   - WAVE_USER_REQUIRED: the caller is not a Wave user (for example, a Ripple token).
+  //   - PERMISSION_CHECK_FAILED: the caller's permissions could not be read.
+  // - NotFound:
+  //   - BUDGET_PERIOD_NOT_FOUND: no such budget for the caller, or it is outside the caller's role
+  //     scope.
+  // - Aborted:
+  //   - BUDGET_PERIOD_CHANGED: `etag` does not match the stored budget.
+  // - Internal:
+  //   - INTERNAL: unexpected failure.
+  rpc DeleteBudgetPeriod(DeleteBudgetPeriodRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {
+      delete: "/v1/budgetPeriods/{id}"
     };
   }
 
@@ -2811,4 +2968,141 @@ message MonthlyInvoiceRate {
   // divided by its source amount, not rounded. Exactly 1 for a USD invoice. Absent when the invoice
   // does not exist, its usage total is 0, or the invoice item cannot be read.
   optional double invoice_rate = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// A Wave budget for one account or cost center, with its own currency and one amount per month
+// from `start_month` to `end_month`.
+message BudgetPeriod {
+  // The budget ID, a UUID v4 set by the server. Ignored on create. On update, the budget to
+  // update (filled from the URL path over REST).
+  string id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // The vendor. Accepted value: "aws". Cannot change after create.
+  string vendor = 2 [(google.api.field_behavior) = REQUIRED];
+
+  // The kind of target: "account" or "acctgroup" (cost center). Cannot change after create.
+  string level = 3 [(google.api.field_behavior) = REQUIRED];
+
+  // The account ID, or the cost center ID ("grp-..."). Cannot change after create.
+  string target_id = 4 [(google.api.field_behavior) = REQUIRED];
+
+  // First month of the budget, in YYYY-MM format.
+  string start_month = 5 [(google.api.field_behavior) = REQUIRED];
+
+  // Last month of the budget, in YYYY-MM format, inclusive. At most 120 months from `start_month`,
+  // both ends included.
+  string end_month = 6 [(google.api.field_behavior) = REQUIRED];
+
+  // ISO 4217 code of the budget's currency: "USD" or "JPY".
+  string currency_code = 7 [(google.api.field_behavior) = REQUIRED];
+
+  // One entry for every month from `start_month` to `end_month`, each month exactly once.
+  // Returned in ascending order.
+  repeated BudgetPeriodMonth months = 8 [(google.api.field_behavior) = REQUIRED];
+
+  // When the budget was created.
+  google.protobuf.Timestamp create_time = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // When the budget was last changed.
+  google.protobuf.Timestamp update_time = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // Changes whenever the budget changes. Send it back on update to fail with Aborted if the budget
+  // changed since it was read; omit it to skip that check.
+  string etag = 11 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// The budget amount for one month.
+message BudgetPeriodMonth {
+  // The month, in YYYY-MM format.
+  string year_month = 1 [(google.api.field_behavior) = REQUIRED];
+
+  // The amount in the budget's currency: a plain non-negative decimal string, for example
+  // {"value": "1234.56"}, with at most 29 integer digits and no more fraction digits than the
+  // currency allows ("USD" 2, "JPY" 0). Returned with exactly the currency's fraction digits.
+  google.type.Decimal amount = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+// Request message for the Cost.ListBudgetPeriods rpc.
+message ListBudgetPeriodsRequest {
+  // Required. Accepted value: "aws".
+  string vendor = 1 [(google.api.field_behavior) = REQUIRED];
+
+  // Required. First month of the range, in YYYY-MM format.
+  string start_month = 2 [(google.api.field_behavior) = REQUIRED];
+
+  // Required. Last month of the range, in YYYY-MM format, not earlier than `start_month`.
+  string end_month = 3 [(google.api.field_behavior) = REQUIRED];
+
+  // Optional. Only budgets of this kind of target: "account" or "acctgroup".
+  string level = 4 [(google.api.field_behavior) = OPTIONAL];
+
+  // Optional. Only budgets for these account or cost center IDs.
+  repeated string target_ids = 5 [(google.api.field_behavior) = OPTIONAL];
+
+  // Optional. The maximum number of budgets to return. Default 50; values above 200 are treated
+  // as 200. Negative values return InvalidArgument.
+  int32 page_size = 6 [(google.api.field_behavior) = OPTIONAL];
+
+  // Optional. `next_page_token` from the previous response, sent with the same filter.
+  string page_token = 7 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// Response message for the Cost.ListBudgetPeriods rpc.
+message ListBudgetPeriodsResponse {
+  // The budgets of this page.
+  repeated BudgetPeriod budget_periods = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // Token for the next page. Empty on the last page.
+  string next_page_token = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // Whether the results cover every budget of the root user (BUDGET_PERIOD_SCOPE_ALL) or only
+  // the targets the caller's role allows (BUDGET_PERIOD_SCOPE_PERMITTED_TARGETS).
+  BudgetPeriodScope scope = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// Which budgets a ListBudgetPeriods response covers.
+enum BudgetPeriodScope {
+  // Not used in responses.
+  BUDGET_PERIOD_SCOPE_UNSPECIFIED = 0;
+
+  // Every budget of the caller's root user.
+  BUDGET_PERIOD_SCOPE_ALL = 1;
+
+  // Only the budgets for the accounts and cost centers the caller's role allows.
+  BUDGET_PERIOD_SCOPE_PERMITTED_TARGETS = 2;
+}
+
+// Request message for the Cost.GetBudgetPeriod rpc.
+message GetBudgetPeriodRequest {
+  // Required. The budget ID.
+  string id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+// Request message for the Cost.CreateBudgetPeriod rpc.
+message CreateBudgetPeriodRequest {
+  // Required. The budget to create. `id`, `create_time`, `update_time` and `etag` are ignored.
+  BudgetPeriod budget_period = 1 [(google.api.field_behavior) = REQUIRED];
+
+  // Optional. A UUID in its 36-character form (8-4-4-4-12) that makes the create safe to retry.
+  // Over REST, send it as the `requestId` query parameter.
+  string request_id = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// Request message for the Cost.UpdateBudgetPeriod rpc.
+message UpdateBudgetPeriodRequest {
+  // Required. The budget to update, identified by `id`, with the new values.
+  BudgetPeriod budget_period = 1 [(google.api.field_behavior) = REQUIRED];
+
+  // Optional. The fields to update. When omitted, every field sent is updated. `id`, `etag`,
+  // `create_time` and `update_time` are ignored.
+  google.protobuf.FieldMask update_mask = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// Request message for the Cost.DeleteBudgetPeriod rpc.
+message DeleteBudgetPeriodRequest {
+  // Required. The budget ID.
+  string id = 1 [(google.api.field_behavior) = REQUIRED];
+
+  // Optional. The `etag` read with the budget. Over REST, send it as the `etag` query parameter.
+  string etag = 2 [(google.api.field_behavior) = OPTIONAL];
 }
