@@ -1,0 +1,208 @@
+syntax = "proto3";
+
+package blueapi.survey.v1;
+
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "google/protobuf/timestamp.proto";
+import "protoc-gen-openapiv2/options/annotations.proto";
+
+option go_package = "github.com/alphauslabs/blueapi/survey";
+option java_package = "cloud.alphaus.api.survey";
+option java_outer_classname = "SurveyProto";
+
+// Surveys service definition.
+//
+// Lets a signed-in Ripple user answer an in-product survey, such as the yearly
+// CSAT survey, once. The respondent is the company and the account of the
+// access token; the requests carry no identity fields. The API serves the
+// structure of the questions (keys, forms and limits) and no display text.
+// Stored responses cannot be read or changed through this API.
+service Surveys {
+  option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_tag) = {
+    description: "(ALPHA) Surveys API. Base URL: https://api.alphaus.cloud/m/blue"
+    external_docs: {
+      url: "https://github.com/alphauslabs/blueapi/tree/main/survey/";
+      description: "Service definition";
+    }
+  };
+
+  // ListSurveys lists the surveys the caller can answer now.
+  //
+  // The list is empty when there is nothing to answer: the caller is not a
+  // Ripple user, the caller's company is not asked, the survey is not open, or
+  // the caller has already answered. Applies to Ripple.
+  rpc ListSurveys(ListSurveysRequest) returns (ListSurveysResponse) {
+    option (google.api.http) = {
+      get: "/v1/surveys"
+    };
+  }
+
+  // MarkSurveyPrompted records that the survey was opened automatically for the
+  // caller, so that a client opens it automatically only once across devices.
+  //
+  // The call is idempotent: a second call succeeds and keeps the first record.
+  // Afterwards `Survey.prompted` is true for this caller. Returns `NOT_FOUND`
+  // for an unknown survey and `PERMISSION_DENIED` when the caller is not a
+  // Ripple user or the caller's company is not asked. Applies to Ripple.
+  rpc MarkSurveyPrompted(MarkSurveyPromptedRequest) returns (MarkSurveyPromptedResponse) {
+    option (google.api.http) = {
+      post: "/v1/surveys/{surveyId}:markPrompted"
+      body: "*"
+    };
+  }
+
+  // CreateSurveyResponse stores the caller's response to a survey.
+  //
+  // Each account can answer a survey once, and a stored response cannot be
+  // changed. The call is idempotent on `requestId`: sending the same id again
+  // (for example, a client retry after a timeout) returns the stored response.
+  //
+  // Returns `NOT_FOUND` for an unknown survey. Other rejections, in the order
+  // in which they are checked:
+  //
+  // - `PERMISSION_DENIED`: the caller is not a Ripple user, or the caller's
+  // company is not asked.
+  // - `ALREADY_EXISTS`: the caller has already answered with another
+  // `requestId`.
+  // - `FAILED_PRECONDITION`: the survey is not open yet, or is closed.
+  // - `INVALID_ARGUMENT`: the answers do not fit the questions. The message
+  // lists each question key with its reason. A missing or malformed `requestId`
+  // also returns this code, whatever the state of the survey.
+  //
+  // `FAILED_PRECONDITION` and `INVALID_ARGUMENT` are both HTTP 400. The `code`
+  // field of the error body tells them apart (9 and 3). Applies to Ripple.
+  rpc CreateSurveyResponse(CreateSurveyResponseRequest) returns (SurveyResponse) {
+    option (google.api.http) = {
+      post: "/v1/surveys/{surveyId}/responses"
+      body: "*"
+    };
+  }
+}
+
+// ListSurveysRequest is the request message for Surveys.ListSurveys.
+message ListSurveysRequest {
+  // Optional. Display language of the caller's Ripple UI (for example `ja`,
+  // `en`, `zh`). `ja` and tags that start with `ja-` select the Japanese version
+  // of a survey. Any other value, or none, selects the English version.
+  string language = 1 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// ListSurveysResponse is the response message for Surveys.ListSurveys.
+message ListSurveysResponse {
+  // Surveys the caller can answer now. Empty when there are none.
+  repeated Survey surveys = 1;
+}
+
+// MarkSurveyPromptedRequest is the request message for Surveys.MarkSurveyPrompted.
+message MarkSurveyPromptedRequest {
+  // Required. `Survey.id` of the survey that was opened.
+  string surveyId = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+// MarkSurveyPromptedResponse is empty; success is indicated by the status code.
+message MarkSurveyPromptedResponse {}
+
+// CreateSurveyResponseRequest is one response to a survey.
+message CreateSurveyResponseRequest {
+  // Required. `Survey.id` of the survey that is answered.
+  string surveyId = 1 [(google.api.field_behavior) = REQUIRED];
+
+  // Required. Client-generated UUID (RFC 4122) in its canonical form, not the
+  // nil UUID. Used as the idempotency key: a retry with the same id returns the
+  // stored response.
+  string requestId = 2 [(google.api.field_behavior) = REQUIRED];
+
+  // Optional. Display language of the caller's Ripple UI, read as in
+  // `ListSurveysRequest.language`. It decides which version of the survey the
+  // answers are checked against.
+  string language = 3 [(google.api.field_behavior) = OPTIONAL];
+
+  // Required. One entry per answered question, in any order. An optional
+  // question that was not answered can be left out.
+  repeated SurveyAnswer answers = 4 [(google.api.field_behavior) = REQUIRED];
+}
+
+// Survey is a survey the caller can answer, in one language version.
+message Survey {
+  // UUID of the survey.
+  string id = 1;
+
+  // Readable name of the survey (for example `csat-2026`). Clients look up the
+  // display text by this key, the question keys and the choice keys.
+  string key = 2;
+
+  // End of the acceptance period, exclusive: a response that arrives at this
+  // time or later is rejected.
+  google.protobuf.Timestamp closeTime = 3;
+
+  // True when the survey was already opened automatically for the caller. See
+  // MarkSurveyPrompted.
+  bool prompted = 4;
+
+  // Language version of `questions`: `ja` or `en`.
+  string language = 5;
+
+  // Questions of this language version, in display order.
+  repeated SurveyQuestion questions = 6;
+}
+
+// SurveyQuestion is the structure of one question. It has no display text.
+message SurveyQuestion {
+  // Key of the question, unique within the survey (for example `overall`). The
+  // same question has the same key in every language version.
+  string key = 1;
+
+  // Form of the question. One of: `choice`, `text`.
+  string type = 2;
+
+  // True when a response must answer this question.
+  bool required = 3;
+
+  // Choices in display order. Empty for type `text`.
+  repeated SurveyChoice choices = 4;
+
+  // Largest number of choices an answer can select. 0 for type `text`.
+  int32 maxSelections = 5;
+
+  // Largest length of `SurveyAnswer.text`, in characters. For type `choice` it
+  // limits the text of the choice with `allowsText`, and is 0 when no choice
+  // takes text.
+  int32 maxTextLength = 6;
+}
+
+// SurveyChoice is one choice of a question of type `choice`.
+message SurveyChoice {
+  // Key of the choice, unique within the question (for example `5`, `other`).
+  string key = 1;
+
+  // True when an answer that selects this choice can also carry text.
+  bool allowsText = 2;
+}
+
+// SurveyAnswer is the answer to one question.
+message SurveyAnswer {
+  // Required. `SurveyQuestion.key` of the answered question.
+  string questionKey = 1 [(google.api.field_behavior) = REQUIRED];
+
+  // `SurveyChoice.key` of each selected choice. Leave it empty for type `text`.
+  repeated string choiceKeys = 2 [(google.api.field_behavior) = OPTIONAL];
+
+  // Text of the answer for type `text`. For type `choice`, the optional text of
+  // the selected choice with `allowsText`. Surrounding whitespace counts toward
+  // `SurveyQuestion.maxTextLength` and is removed before the text is stored. A
+  // text of whitespace only is treated as no text.
+  string text = 3 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// SurveyResponse is a stored response. It does not repeat the answers.
+message SurveyResponse {
+  // UUID of the response, generated by the server.
+  string id = 1;
+
+  // `Survey.id` of the answered survey.
+  string surveyId = 2;
+
+  // Time at which the server stored the response.
+  google.protobuf.Timestamp submitTime = 3;
+}

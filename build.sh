@@ -32,7 +32,8 @@ python3 -m grpc_tools.protoc -I . --python_out=./generated/py/alphausblue --grpc
         ./gc/v1/*.proto \
         ./luster/v1/*.proto \
         ./preferences/v1/*.proto \
-        ./feedback/v1/*.proto
+        ./feedback/v1/*.proto \
+        ./survey/v1/*.proto
 
 # Compile ./api/* for blue-sdk-python; without grpc.
 echo "Compiling Python SDK data..."
@@ -65,7 +66,8 @@ protoc -I . --openapiv2_out ./openapiv2 --openapiv2_opt logtostderr=true --opena
        ./gc/v1/*.proto \
        ./luster/v1/*.proto \
        ./preferences/v1/*.proto \
-       ./feedback/v1/*.proto
+       ./feedback/v1/*.proto \
+       ./survey/v1/*.proto
 
 echo "Generating html docs..."
 protoc --doc_out=./generated/ --doc_opt=html,index.html \
@@ -84,4 +86,5 @@ protoc --doc_out=./generated/ --doc_opt=html,index.html \
        ./gc/v1/*.proto \
        ./luster/v1/*.proto \
        ./preferences/v1/*.proto \
-       ./feedback/v1/*.proto
+       ./feedback/v1/*.proto \
+       ./survey/v1/*.proto

@@ -133,6 +133,14 @@
         "description": "Service definition",
         "url": "https://github.com/alphauslabs/blueapi/tree/main/feedback/"
       }
+    },
+    {
+      "name": "Surveys",
+      "description": "(ALPHA) Surveys API. Base URL: https://api.alphaus.cloud/m/blue",
+      "externalDocs": {
+        "description": "Service definition",
+        "url": "https://github.com/alphauslabs/blueapi/tree/main/survey/"
+      }
     }
   ],
   "host": "api.alphaus.cloud",
@@ -17444,6 +17452,121 @@
         ]
       }
     },
+    "/v1/surveys": {
+      "get": {
+        "summary": "ListSurveys lists the surveys the caller can answer now.",
+        "description": "The list is empty when there is nothing to answer: the caller is not a\nRipple user, the caller's company is not asked, the survey is not open, or\nthe caller has already answered. Applies to Ripple.",
+        "operationId": "Surveys_ListSurveys",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListSurveysResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/googlerpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "language",
+            "description": "Optional. Display language of the caller's Ripple UI (for example `ja`,\n`en`, `zh`). `ja` and tags that start with `ja-` select the Japanese version\nof a survey. Any other value, or none, selects the English version.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "Surveys"
+        ]
+      }
+    },
+    "/v1/surveys/{surveyId}/responses": {
+      "post": {
+        "summary": "CreateSurveyResponse stores the caller's response to a survey.",
+        "description": "Each account can answer a survey once, and a stored response cannot be\nchanged. The call is idempotent on `requestId`: sending the same id again\n(for example, a client retry after a timeout) returns the stored response.\n\nReturns `NOT_FOUND` for an unknown survey. Other rejections, in the order\nin which they are checked:\n\n- `PERMISSION_DENIED`: the caller is not a Ripple user, or the caller's\ncompany is not asked.\n- `ALREADY_EXISTS`: the caller has already answered with another\n`requestId`.\n- `FAILED_PRECONDITION`: the survey is not open yet, or is closed.\n- `INVALID_ARGUMENT`: the answers do not fit the questions. The message\nlists each question key with its reason. A missing or malformed `requestId`\nalso returns this code, whatever the state of the survey.\n\n`FAILED_PRECONDITION` and `INVALID_ARGUMENT` are both HTTP 400. The `code`\nfield of the error body tells them apart (9 and 3). Applies to Ripple.",
+        "operationId": "Surveys_CreateSurveyResponse",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SurveyResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/googlerpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "surveyId",
+            "description": "Required. `Survey.id` of the survey that is answered.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/SurveysCreateSurveyResponseBody"
+            }
+          }
+        ],
+        "tags": [
+          "Surveys"
+        ]
+      }
+    },
+    "/v1/surveys/{surveyId}:markPrompted": {
+      "post": {
+        "summary": "MarkSurveyPrompted records that the survey was opened automatically for the\ncaller, so that a client opens it automatically only once across devices.",
+        "description": "The call is idempotent: a second call succeeds and keeps the first record.\nAfterwards `Survey.prompted` is true for this caller. Returns `NOT_FOUND`\nfor an unknown survey and `PERMISSION_DENIED` when the caller is not a\nRipple user or the caller's company is not asked. Applies to Ripple.",
+        "operationId": "Surveys_MarkSurveyPrompted",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1MarkSurveyPromptedResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/googlerpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "surveyId",
+            "description": "Required. `Survey.id` of the survey that was opened.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/SurveysMarkSurveyPromptedBody"
+            }
+          }
+        ],
+        "tags": [
+          "Surveys"
+        ]
+      }
+    },
     "/v1/tags": {
       "get": {
         "summary": "Returns the customer details and its tags.\nPort for: m/ripple/tags/vendor/{vendor}?type={type}",
@@ -28469,6 +28592,36 @@
           "format": "double"
         }
       }
+    },
+    "SurveysCreateSurveyResponseBody": {
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "description": "Required. Client-generated UUID (RFC 4122) in its canonical form, not the\nnil UUID. Used as the idempotency key: a retry with the same id returns the\nstored response."
+        },
+        "language": {
+          "type": "string",
+          "description": "Optional. Display language of the caller's Ripple UI, read as in\n`ListSurveysRequest.language`. It decides which version of the survey the\nanswers are checked against."
+        },
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SurveyAnswer"
+          },
+          "description": "Required. One entry per answered question, in any order. An optional\nquestion that was not answered can be left out."
+        }
+      },
+      "description": "CreateSurveyResponseRequest is one response to a survey.",
+      "required": [
+        "requestId",
+        "answers"
+      ]
+    },
+    "SurveysMarkSurveyPromptedBody": {
+      "type": "object",
+      "description": "MarkSurveyPromptedRequest is the request message for Surveys.MarkSurveyPrompted."
     },
     "TrustedAdvisorRecommendationsAWSWellArchitectedHighRiskIssues": {
       "type": "object",
@@ -46866,6 +47019,20 @@
         }
       }
     },
+    "v1ListSurveysResponse": {
+      "type": "object",
+      "properties": {
+        "surveys": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1Survey"
+          },
+          "description": "Surveys the caller can answer now. Empty when there are none."
+        }
+      },
+      "description": "ListSurveysResponse is the response message for Surveys.ListSurveys."
+    },
     "v1ListTagValuesResponse": {
       "type": "object",
       "properties": {
@@ -47053,6 +47220,10 @@
           "type": "string"
         }
       }
+    },
+    "v1MarkSurveyPromptedResponse": {
+      "type": "object",
+      "description": "MarkSurveyPromptedResponse is empty; success is indicated by the status code."
     },
     "v1MarketRate": {
       "type": "object",
@@ -50571,6 +50742,134 @@
           "description": "Array of column names that can be used to specify what columns should `/{vendor}/pricing` return.\nFor usage information, visit https://labs.alphaus.cloud/blueapidocs/#/Pricing/Pricing_GetPricing."
         }
       }
+    },
+    "v1Survey": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "UUID of the survey."
+        },
+        "key": {
+          "type": "string",
+          "description": "Readable name of the survey (for example `csat-2026`). Clients look up the\ndisplay text by this key, the question keys and the choice keys."
+        },
+        "closeTime": {
+          "type": "string",
+          "format": "date-time",
+          "description": "End of the acceptance period, exclusive: a response that arrives at this\ntime or later is rejected."
+        },
+        "prompted": {
+          "type": "boolean",
+          "description": "True when the survey was already opened automatically for the caller. See\nMarkSurveyPrompted."
+        },
+        "language": {
+          "type": "string",
+          "description": "Language version of `questions`: `ja` or `en`."
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SurveyQuestion"
+          },
+          "description": "Questions of this language version, in display order."
+        }
+      },
+      "description": "Survey is a survey the caller can answer, in one language version."
+    },
+    "v1SurveyAnswer": {
+      "type": "object",
+      "properties": {
+        "questionKey": {
+          "type": "string",
+          "description": "Required. `SurveyQuestion.key` of the answered question."
+        },
+        "choiceKeys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "`SurveyChoice.key` of each selected choice. Leave it empty for type `text`."
+        },
+        "text": {
+          "type": "string",
+          "description": "Text of the answer for type `text`. For type `choice`, the optional text of\nthe selected choice with `allowsText`. Surrounding whitespace counts toward\n`SurveyQuestion.maxTextLength` and is removed before the text is stored. A\ntext of whitespace only is treated as no text."
+        }
+      },
+      "description": "SurveyAnswer is the answer to one question.",
+      "required": [
+        "questionKey"
+      ]
+    },
+    "v1SurveyChoice": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "Key of the choice, unique within the question (for example `5`, `other`)."
+        },
+        "allowsText": {
+          "type": "boolean",
+          "description": "True when an answer that selects this choice can also carry text."
+        }
+      },
+      "description": "SurveyChoice is one choice of a question of type `choice`."
+    },
+    "v1SurveyQuestion": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "Key of the question, unique within the survey (for example `overall`). The\nsame question has the same key in every language version."
+        },
+        "type": {
+          "type": "string",
+          "description": "Form of the question. One of: `choice`, `text`."
+        },
+        "required": {
+          "type": "boolean",
+          "description": "True when a response must answer this question."
+        },
+        "choices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SurveyChoice"
+          },
+          "description": "Choices in display order. Empty for type `text`."
+        },
+        "maxSelections": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Largest number of choices an answer can select. 0 for type `text`."
+        },
+        "maxTextLength": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Largest length of `SurveyAnswer.text`, in characters. For type `choice` it\nlimits the text of the choice with `allowsText`, and is 0 when no choice\ntakes text."
+        }
+      },
+      "description": "SurveyQuestion is the structure of one question. It has no display text."
+    },
+    "v1SurveyResponse": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "UUID of the response, generated by the server."
+        },
+        "surveyId": {
+          "type": "string",
+          "description": "`Survey.id` of the answered survey."
+        },
+        "submitTime": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Time at which the server stored the response."
+        }
+      },
+      "description": "SurveyResponse is a stored response. It does not repeat the answers."
     },
     "v1SyncFeatureFlagsResponse": {
       "type": "object",
