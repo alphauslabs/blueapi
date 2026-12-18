@@ -50748,24 +50748,29 @@
       "properties": {
         "id": {
           "type": "string",
-          "description": "UUID of the survey."
+          "description": "UUID of the survey.",
+          "readOnly": true
         },
         "key": {
           "type": "string",
-          "description": "Readable name of the survey (for example `csat-2026`). Clients look up the\ndisplay text by this key, the question keys and the choice keys."
+          "description": "Readable name of the survey (for example `csat-2026`). Clients look up the\ndisplay text by this key, the question keys and the choice keys.",
+          "readOnly": true
         },
         "closeTime": {
           "type": "string",
           "format": "date-time",
-          "description": "End of the acceptance period, exclusive: a response that arrives at this\ntime or later is rejected."
+          "description": "End of the acceptance period, exclusive: a response that arrives at this\ntime or later is rejected.",
+          "readOnly": true
         },
         "prompted": {
           "type": "boolean",
-          "description": "True when the survey was already opened automatically for the caller. See\nMarkSurveyPrompted."
+          "description": "True when the survey was already opened automatically for the caller. See\nMarkSurveyPrompted.",
+          "readOnly": true
         },
         "language": {
           "type": "string",
-          "description": "Language version of `questions`: `ja` or `en`."
+          "description": "Language version of `questions`: `ja` or `en`.",
+          "readOnly": true
         },
         "questions": {
           "type": "array",
@@ -50773,7 +50778,8 @@
             "type": "object",
             "$ref": "#/definitions/v1SurveyQuestion"
           },
-          "description": "Questions of this language version, in display order."
+          "description": "Questions of this language version, in display order.",
+          "readOnly": true
         }
       },
       "description": "Survey is a survey the caller can answer, in one language version."
@@ -50807,11 +50813,13 @@
       "properties": {
         "key": {
           "type": "string",
-          "description": "Key of the choice, unique within the question (for example `5`, `other`)."
+          "description": "Key of the choice, unique within the question (for example `5`, `other`).",
+          "readOnly": true
         },
         "allowsText": {
           "type": "boolean",
-          "description": "True when an answer that selects this choice can also carry text."
+          "description": "True when an answer that selects this choice can also carry text.",
+          "readOnly": true
         }
       },
       "description": "SurveyChoice is one choice of a question of type `choice`."
@@ -50821,15 +50829,18 @@
       "properties": {
         "key": {
           "type": "string",
-          "description": "Key of the question, unique within the survey (for example `overall`). The\nsame question has the same key in every language version."
+          "description": "Key of the question, unique within the survey (for example `overall`). The\nsame question has the same key in every language version.",
+          "readOnly": true
         },
         "type": {
           "type": "string",
-          "description": "Form of the question. One of: `choice`, `text`."
+          "description": "Form of the question. One of: `choice`, `text`.",
+          "readOnly": true
         },
         "required": {
           "type": "boolean",
-          "description": "True when a response must answer this question."
+          "description": "True when a response must answer this question.",
+          "readOnly": true
         },
         "choices": {
           "type": "array",
@@ -50837,17 +50848,20 @@
             "type": "object",
             "$ref": "#/definitions/v1SurveyChoice"
           },
-          "description": "Choices in display order. Empty for type `text`."
+          "description": "Choices in display order. Empty for type `text`.",
+          "readOnly": true
         },
         "maxSelections": {
           "type": "integer",
           "format": "int32",
-          "description": "Largest number of choices an answer can select. 0 for type `text`."
+          "description": "Largest number of choices an answer can select. 0 for type `text`.",
+          "readOnly": true
         },
         "maxTextLength": {
           "type": "integer",
           "format": "int32",
-          "description": "Largest length of `SurveyAnswer.text`, in characters. For type `choice` it\nlimits the text of the choice with `allowsText`, and is 0 when no choice\ntakes text."
+          "description": "Largest length of `SurveyAnswer.text`, in Unicode code points. A count in\nUTF-16 code units, such as a JavaScript string's `length`, is never\nsmaller, so a client that limits the text by that count stays within the\nlimit. For type `choice` it limits the text of the choice with\n`allowsText`, and is 0 when no choice takes text.",
+          "readOnly": true
         }
       },
       "description": "SurveyQuestion is the structure of one question. It has no display text."
@@ -50857,16 +50871,19 @@
       "properties": {
         "id": {
           "type": "string",
-          "description": "UUID of the response, generated by the server."
+          "description": "UUID of the response, generated by the server.",
+          "readOnly": true
         },
         "surveyId": {
           "type": "string",
-          "description": "`Survey.id` of the answered survey."
+          "description": "`Survey.id` of the answered survey.",
+          "readOnly": true
         },
         "submitTime": {
           "type": "string",
           "format": "date-time",
-          "description": "Time at which the server stored the response."
+          "description": "Time at which the server stored the response.",
+          "readOnly": true
         }
       },
       "description": "SurveyResponse is a stored response. It does not repeat the answers."
