@@ -15,9 +15,10 @@ option java_outer_classname = "SurveyProto";
 //
 // Lets a signed-in Ripple user answer an in-product survey, such as the yearly
 // CSAT survey, once. The respondent is the company and the account of the
-// access token; the requests carry no identity fields. The API serves the
-// structure of the questions (keys, forms and limits) and no display text.
-// Stored responses cannot be read or changed through this API.
+// access token; the requests carry no identity fields. The API serves a survey
+// in one language version: its display text and the structure of its
+// questions (keys, forms and limits). Stored responses cannot be read or
+// changed through this API.
 service Surveys {
   option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_tag) = {
     description: "(ALPHA) Surveys API. Base URL: https://api.alphaus.cloud/m/blue"
@@ -128,8 +129,7 @@ message Survey {
   // UUID of the survey.
   string id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
 
-  // Readable name of the survey (for example `csat-2026`). Clients look up the
-  // display text by this key, the question keys and the choice keys.
+  // Readable name of the survey (for example `csat-2026`).
   string key = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
 
   // End of the acceptance period, exclusive: a response that arrives at this
@@ -140,14 +140,26 @@ message Survey {
   // MarkSurveyPrompted.
   bool prompted = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
 
-  // Language version of `questions`: `ja` or `en`.
+  // Language version of the text and of `questions`: `ja` or `en`.
   string language = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
 
   // Questions of this language version, in display order.
   repeated SurveyQuestion questions = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // Title of the survey in this language version.
+  string title = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // Text shown above the questions, in this language version. Empty when the
+  // survey has none; a client then shows no description.
+  string description = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // Text shown after the response is stored, in this language version. Empty
+  // when the survey has none; a client then shows no thanks message.
+  string thanksMessage = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
-// SurveyQuestion is the structure of one question. It has no display text.
+// SurveyQuestion is one question, with its text in the language version of
+// `Survey.language`.
 message SurveyQuestion {
   // Key of the question, unique within the survey (for example `overall`). The
   // same question has the same key in every language version.
@@ -171,6 +183,9 @@ message SurveyQuestion {
   // limit. For type `choice` it limits the text of the choice with
   // `allowsText`, and is 0 when no choice takes text.
   int32 maxTextLength = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // Text of the question.
+  string title = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // SurveyChoice is one choice of a question of type `choice`.
@@ -180,6 +195,9 @@ message SurveyChoice {
 
   // True when an answer that selects this choice can also carry text.
   bool allowsText = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // Text of the choice, in the language version of `Survey.language`.
+  string label = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // SurveyAnswer is the answer to one question.

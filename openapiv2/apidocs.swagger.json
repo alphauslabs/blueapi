@@ -50754,7 +50754,7 @@
         },
         "key": {
           "type": "string",
-          "description": "Readable name of the survey (for example `csat-2026`). Clients look up the\ndisplay text by this key, the question keys and the choice keys.",
+          "description": "Readable name of the survey (for example `csat-2026`).",
           "readOnly": true
         },
         "closeTime": {
@@ -50770,7 +50770,7 @@
         },
         "language": {
           "type": "string",
-          "description": "Language version of `questions`: `ja` or `en`.",
+          "description": "Language version of the text and of `questions`: `ja` or `en`.",
           "readOnly": true
         },
         "questions": {
@@ -50780,6 +50780,21 @@
             "$ref": "#/definitions/v1SurveyQuestion"
           },
           "description": "Questions of this language version, in display order.",
+          "readOnly": true
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the survey in this language version.",
+          "readOnly": true
+        },
+        "description": {
+          "type": "string",
+          "description": "Text shown above the questions, in this language version. Empty when the\nsurvey has none; a client then shows no description.",
+          "readOnly": true
+        },
+        "thanksMessage": {
+          "type": "string",
+          "description": "Text shown after the response is stored, in this language version. Empty\nwhen the survey has none; a client then shows no thanks message.",
           "readOnly": true
         }
       },
@@ -50820,6 +50835,11 @@
         "allowsText": {
           "type": "boolean",
           "description": "True when an answer that selects this choice can also carry text.",
+          "readOnly": true
+        },
+        "label": {
+          "type": "string",
+          "description": "Text of the choice, in the language version of `Survey.language`.",
           "readOnly": true
         }
       },
@@ -50863,9 +50883,14 @@
           "format": "int32",
           "description": "Largest length of `SurveyAnswer.text`, in Unicode code points. A count in\nUTF-16 code units, such as a JavaScript string's `length`, is never\nsmaller, so a client that limits the text by that count stays within the\nlimit. For type `choice` it limits the text of the choice with\n`allowsText`, and is 0 when no choice takes text.",
           "readOnly": true
+        },
+        "title": {
+          "type": "string",
+          "description": "Text of the question.",
+          "readOnly": true
         }
       },
-      "description": "SurveyQuestion is the structure of one question. It has no display text."
+      "description": "SurveyQuestion is one question, with its text in the language version of\n`Survey.language`."
     },
     "v1SurveyResponse": {
       "type": "object",
